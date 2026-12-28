@@ -1,0 +1,687 @@
+<Window x:Class="HD2ModelStudio.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:rendering="clr-namespace:HD2ModelStudio.App.Rendering"
+        xmlns:views="clr-namespace:HD2ModelStudio.App.Views"
+        Title="HD2 Model Studio v0.3.21"
+        Width="1480" Height="920"
+        MinWidth="1180" MinHeight="760"
+        Background="{StaticResource BgPrimaryBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        WindowStartupLocation="CenterScreen"
+        AllowDrop="True"
+        Drop="OnWindowDrop"
+        DragOver="OnWindowDragOver">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="52" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="26" />
+        </Grid.RowDefinitions>
+
+        <!-- 顶部工具栏 -->
+        <Border Grid.Row="0" Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1" Padding="12,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="{StaticResource AccentGoldBrush}" CornerRadius="4" Padding="7,3" Margin="0,0,8,0">
+                        <TextBlock Text="HD2" Foreground="#12151B" FontWeight="Bold" FontSize="12" />
+                    </Border>
+                    <TextBlock Text="Model Studio" FontSize="15.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <TextBlock Text="v0.3.21" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="0,2,0,0" />
+                </StackPanel>
+
+                <!-- 游戏 data 目录 -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Text="游戏 data：" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <TextBox Text="{Binding GameDataDirectory, UpdateSourceTrigger=PropertyChanged}" Width="245" VerticalAlignment="Center" Margin="0,0,6,0" />
+                    <Button Content="选择" Style="{StaticResource StudioButton}" Click="OnBrowseGameDataClick" IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,0" />
+                    <Button Content="刷新" Style="{StaticResource StudioButton}" Click="OnReloadGameDataClick" IsEnabled="{Binding IsNotBusy}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="依赖管理" Style="{StaticResource StudioButton}" Click="OnOpenRuntimeManagerClick" IsEnabled="{Binding IsNotBusy}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 主三栏工作区 -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="280" MinWidth="230" />
+                <ColumnDefinition Width="4" />
+                <ColumnDefinition Width="*" MinWidth="540" />
+                <ColumnDefinition Width="4" />
+                <ColumnDefinition Width="360" MinWidth="320" />
+            </Grid.ColumnDefinitions>
+
+            <!-- 左栏：源模型 / 批量队列 -->
+            <Border Grid.Column="0" Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,1,0" Padding="10">
+                <TabControl x:Name="LeftPanelTabs">
+                    <TabItem Header="源模型">
+                        <Grid Margin="6,8,6,6">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <WrapPanel Grid.Row="0" Margin="0,0,0,10">
+                                <Button Content="打开模型..." Style="{StaticResource PrimaryButton}" Padding="10,5" FontSize="11.5" Click="OnOpenModelFileClick" IsEnabled="{Binding IsNotBusy}" />
+                            </WrapPanel>
+
+                            <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                                <TextBlock Text="{Binding ModelHeader}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding ModelStats}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="2" Margin="0,0,0,12">
+                                <TextBlock Text="角色模型" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding AvailableModelStems}"
+                                          SelectedItem="{Binding SelectedModelStem}"
+                                          IsEnabled="{Binding IsNotBusy}" />
+                            </StackPanel>
+
+                            <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <Border Background="#141922" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="5" Padding="9" Margin="0,0,0,8">
+                                        <StackPanel>
+                                            <TextBlock Text="源路径" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" Margin="0,0,0,3" />
+                                            <TextBlock Text="{Binding CurrentSourcePath}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="#121822" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="5" Padding="9">
+                                        <StackPanel>
+                                            <TextBlock Text="支持导入格式" Foreground="{StaticResource AccentGoldBrush}" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,5" />
+                                            <TextBlock Text="• .vpk / .gma / GMod 散装目录（Source / L4D2）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
+                                            <TextBlock Text="• .pmx.zip / .zip（MMD / 模之屋角色包）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
+                                            <TextBlock Text="• .vrm / .fbx / .unitypackage（带骨骼人形）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
+                                            <TextBlock Text="• .glb（静态无骨骼 GLB 2.0，自动切片绑骨）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,5" />
+                                            <TextBlock Text="提示：优先选择带骨骼的格式（.vpk / .pmx.zip / .vrm / .fbx），关节与物理效果更佳。" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10.5" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <StackPanel Grid.Row="4">
+                                <Grid Margin="0,0,0,4">
+                                    <TextBlock Text="附属材质 VPK" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Content="+ 添加" Style="{StaticResource StudioButton}" Padding="8,2" FontSize="11" Click="OnAddMaterialVpkClick" Margin="0,0,4,0" />
+                                        <Button Content="清空" Style="{StaticResource StudioButton}" Padding="8,2" FontSize="11" Click="OnClearMaterialVpksClick" />
+                                    </StackPanel>
+                                </Grid>
+                                <ListBox ItemsSource="{Binding ExtraMaterialVpks}" Height="82" FontSize="11" />
+                            </StackPanel>
+                        </Grid>
+                    </TabItem>
+
+                    <TabItem Header="{Binding BatchTabHeader}">
+                        <Grid Margin="6,8,6,6">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <WrapPanel Grid.Row="0" Margin="0,0,0,8">
+                                <Button Content="+ 添加" Style="{StaticResource PrimaryButton}" Padding="9,4" FontSize="11.5" Click="OnAddBatchFilesClick" IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,6" />
+                                <Button Content="+ 扫描" Style="{StaticResource StudioButton}" Padding="9,4" FontSize="11.5" Click="OnScanFolderBatchClick" IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,6" />
+                                <Button Content="移除" Style="{StaticResource StudioButton}" Padding="9,4" FontSize="11.5" Click="OnRemoveBatchJobClick" IsEnabled="{Binding IsNotBusy}" Margin="0,0,6,6" />
+                                <Button Content="清空" Style="{StaticResource StudioButton}" Padding="9,4" FontSize="11.5" Click="OnClearBatchJobsClick" IsEnabled="{Binding IsNotBusy}" Margin="0,0,0,6" />
+                            </WrapPanel>
+
+                            <TextBlock Grid.Row="1" Text="{Binding BatchSummaryText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                            <ListBox Grid.Row="2"
+                                     ItemsSource="{Binding BatchJobs}"
+                                     SelectedItem="{Binding SelectedBatchJob}"
+                                     SelectionChanged="OnBatchJobSelectionChanged">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="2,4">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" CornerRadius="3" Padding="5,1" Margin="0,0,6,0" Background="#232A36" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding StatusLabel}" Foreground="{StaticResource AccentGoldBrush}" FontSize="10.5" FontWeight="SemiBold" />
+                                                </Border>
+                                                <TextBlock Grid.Column="1" Text="{Binding ModName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <TextBlock Text="{Binding StatusDetail}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </TabItem>
+
+                </TabControl>
+            </Border>
+
+            <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{StaticResource BgPrimaryBrush}" />
+
+            <!-- 中栏：1:1 原版 HD2ModManager 物理与模型预览 (IasPhysicsPreviewDialog) -->
+            <Grid Grid.Column="2" Background="#0F141D">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- 顶部选择栏：打开、分件、测试动作、重新测试 -->
+                <Border Grid.Row="0" Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1" Padding="10,7">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button Grid.Column="0" Content="打开 IAS 包..." Style="{StaticResource PrimaryButton}" Padding="9,4" FontSize="11.5" Click="OnOpenIasPreviewZipClick" IsEnabled="{Binding IsNotBusy}" Margin="0,0,10,0" />
+
+                        <TextBlock Grid.Column="1" Text="分件" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox Grid.Column="2" x:Name="Parts" DisplayMemberPath="Label" IsEnabled="False" SelectionChanged="OnPhysicsPartOrMotionChanged" Margin="0,0,10,0" />
+
+                        <TextBlock Grid.Column="3" Text="动作" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox Grid.Column="4" x:Name="Motion" SelectedIndex="1" IsEnabled="False" SelectionChanged="OnPhysicsPartOrMotionChanged" Margin="0,0,8,0">
+                            <ComboBoxItem Content="静止下垂" />
+                            <ComboBoxItem Content="平移急停" />
+                            <ComboBoxItem Content="转身急停" />
+                            <ComboBoxItem Content="潜兵步行" />
+                        </ComboBox>
+
+                        <Button Grid.Column="5" x:Name="RetestBtn" Content="重新测试" Style="{StaticResource StudioButton}" Padding="9,4" FontSize="11.5" IsEnabled="False" Click="OnPhysicsRetestClick" Margin="0,0,6,0" />
+                        <Button Grid.Column="6" x:Name="ResetViewBtn" Content="复位" Style="{StaticResource StudioButton}" Padding="8,4" FontSize="11.5" IsEnabled="False" Click="OnResetIasCamera" Margin="0,0,6,0" />
+                        <Button Grid.Column="7" x:Name="ModelEditorBtn" Content="模型编辑..." Style="{StaticResource StudioButton}" Padding="9,4" FontSize="11.5" IsEnabled="False" Click="OnOpenModelEditorClick" />
+                    </Grid>
+                </Border>
+
+                <!-- 双视口 3D 舞台 + 骨骼/碰撞体/交线 2D 叠加层 -->
+                <Border Grid.Row="1" x:Name="Stage" Background="#142132" ClipToBounds="True"
+                        MouseDown="OnStageDown"
+                        MouseMove="OnStageMove"
+                        MouseUp="OnStageUp"
+                        LostMouseCapture="OnStageLostCapture"
+                        MouseWheel="OnStageWheel">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Viewport3D x:Name="Before" Grid.Column="0" Margin="6,30,6,24" IsHitTestVisible="False" />
+                        <Viewport3D x:Name="After" Grid.Column="1" Margin="6,30,6,24" IsHitTestVisible="False" />
+                        <rendering:IasPhysicsOverlay x:Name="LeftOverlay" Grid.Column="0" Margin="6,30,6,24" ClipToBounds="True" IsHitTestVisible="False" />
+                        <rendering:IasPhysicsOverlay x:Name="RightOverlay" Grid.Column="1" Margin="6,30,6,24" ClipToBounds="True" IsHitTestVisible="False" />
+
+                        <Border Grid.Column="1" Width="1" Background="#34465C" HorizontalAlignment="Left" IsHitTestVisible="False" />
+
+                        <TextBlock x:Name="LeftLabel" Grid.Column="0" Text="绑定姿势" Foreground="#C2D1E3" FontSize="12" Margin="14,10" VerticalAlignment="Top" IsHitTestVisible="False" />
+                        <TextBlock x:Name="RightLabel" Grid.Column="1" Text="物理回放" Foreground="#74E3D0" FontSize="12" Margin="14,10" VerticalAlignment="Top" IsHitTestVisible="False" />
+                        <TextBlock x:Name="LeftContact" Grid.Column="0" Foreground="#FFABB2" FontSize="11.5" HorizontalAlignment="Right" Margin="12,10" VerticalAlignment="Top" IsHitTestVisible="False" />
+                        <TextBlock x:Name="RightContact" Grid.Column="1" Foreground="#FFABB2" FontSize="11.5" HorizontalAlignment="Right" Margin="12,10" VerticalAlignment="Top" IsHitTestVisible="False" />
+
+                        <TextBlock Grid.ColumnSpan="2" Text="左键旋转 · 中键平移 · 滚轮缩放 · 双击复位"
+                                   VerticalAlignment="Bottom" HorizontalAlignment="Center" Foreground="#7E95B0" FontSize="11" Margin="0,6" IsHitTestVisible="False" />
+
+                        <!-- 未加载 IAS 包 -->
+                        <Border x:Name="IasEmptyOverlay" Grid.ColumnSpan="2"
+                                Background="#B0121B28" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                BorderBrush="#2D4159" BorderThickness="1" CornerRadius="8" Padding="18,12">
+                            <TextBlock x:Name="IasEmptyOverlayText"
+                                       Text="IAS 物理预览 · 请点击左上角「打开 IAS 包...」或导出后点击下方记录"
+                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" HorizontalAlignment="Center" />
+                        </Border>
+
+                        <!-- 计算加载中遮罩 -->
+                        <Border x:Name="PhysicsLoadingBox" Grid.ColumnSpan="2" Background="#E0142132" Visibility="Collapsed">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock x:Name="PhysicsLoadingMessage" Foreground="White" TextWrapping="Wrap" MaxWidth="460" TextAlignment="Center" Text="正在计算物理动作..." />
+                                <ProgressBar x:Name="PhysicsActivity" Height="3" Width="220" Margin="0,12,0,0" IsIndeterminate="True" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- 播放与峰值跳转条 -->
+                <Border Grid.Row="2" Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="10,7">
+                    <DockPanel x:Name="Transport" IsEnabled="False">
+                        <Button x:Name="PlayBtn" Content="播放" Width="62" Style="{StaticResource StudioButton}" Padding="6,3" FontSize="11.5" Click="OnTogglePlay" />
+                        <Button Content="‹" ToolTip="上一帧" Width="28" Margin="4,0,0,0" Style="{StaticResource StudioButton}" Padding="0,3" Click="OnPreviousFrame" />
+                        <Button Content="›" ToolTip="下一帧" Width="28" Margin="4,0,0,0" Style="{StaticResource StudioButton}" Padding="0,3" Click="OnNextFrame" />
+                        <Button x:Name="RateBtn" Content="1×" Width="48" Margin="4,0,0,0" Style="{StaticResource StudioButton}" Padding="4,3" FontSize="11.5" Click="OnCycleRate" />
+
+                        <Button x:Name="SkinPeakBtn" DockPanel.Dock="Right" Margin="4,0,0,0" Style="{StaticResource StudioButton}" Padding="7,3" FontSize="11" Click="OnFocusSkin" Content="蒙皮跳变" IsEnabled="False" />
+                        <Button x:Name="JumpPeakBtn" DockPanel.Dock="Right" Margin="4,0,0,0" Style="{StaticResource StudioButton}" Padding="7,3" FontSize="11" Click="OnFocusJump" Content="关节跳变" IsEnabled="False" />
+                        <Button x:Name="StretchPeakBtn" DockPanel.Dock="Right" Margin="4,0,0,0" Style="{StaticResource StudioButton}" Padding="7,3" FontSize="11" Click="OnFocusStretch" Content="形变峰值" IsEnabled="False" />
+                        <Button x:Name="CrossingPeakBtn" DockPanel.Dock="Right" Margin="8,0,0,0" Style="{StaticResource StudioButton}" Padding="7,3" FontSize="11" Click="OnFocusCrossing" Content="交线峰值" IsEnabled="False" />
+
+                        <TextBlock x:Name="TimeLabel" DockPanel.Dock="Right" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" MinWidth="92" TextAlignment="Right" />
+                        <Slider x:Name="Timeline" Margin="12,0" VerticalAlignment="Center" IsSnapToTickEnabled="True" TickFrequency="1"
+                                IsMoveToPointEnabled="True" ValueChanged="OnTimelineSeek" PreviewMouseLeftButtonDown="OnTimelineMouseDown" />
+                    </DockPanel>
+                </Border>
+
+                <!-- 显示开关：底色贴图、新增交线、绑定接缝、形变边、骨链、控制杆、碰撞体、物理权重 -->
+                <Border Grid.Row="3" Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="10,8">
+                    <StackPanel>
+                        <WrapPanel x:Name="DisplayOptions" IsEnabled="False">
+                            <CheckBox x:Name="ShowTextures" Content="底色贴图" IsChecked="True" Margin="0,0,12,4" Click="OnToggleOverlayOption" />
+                            <CheckBox x:Name="ShowContacts" Content="新增交线" Margin="0,0,12,4" Click="OnToggleOverlayOption" />
+                            <CheckBox x:Name="ShowSeams" Content="绑定接缝" Margin="0,0,12,4" Click="OnToggleOverlayOption" />
+                            <CheckBox x:Name="ShowStretch" Content="形变边" Margin="0,0,12,4" Click="OnToggleOverlayOption" />
+                            <CheckBox x:Name="ShowBones" Content="骨链" Margin="0,0,12,4" Click="OnToggleOverlayOption" />
+                            <CheckBox x:Name="ShowLevers" Content="控制杆" Margin="0,0,12,4" Click="OnToggleOverlayOption" />
+                            <CheckBox x:Name="ShowColliders" Content="碰撞体" Margin="0,0,12,4" Click="OnToggleOverlayOption" />
+                            <CheckBox x:Name="ShowWeights" Content="物理权重" Margin="0,0,12,4" Click="OnToggleOverlayOption" />
+                            <TextBlock x:Name="Legend" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" Margin="4,0,0,4" />
+                        </WrapPanel>
+                        <TextBlock x:Name="Metrics" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
+                        <DockPanel LastChildFill="False" Margin="0,6,0,0">
+                            <CheckBox x:Name="FillMissingChains" Content="优先补齐缺失骨链" IsEnabled="False"
+                                      VerticalAlignment="Center" DockPanel.Dock="Left"
+                                      ToolTip="勾选后点击「自动优化」时，先扫描骨架中有蒙皮权重但漏写进物理配置的独立骨链并尝试补齐对称参数；未找到可安全补齐的链时回落为常规参数优化。" />
+                            <Button x:Name="OptimizePhysicsBtn" Content="自动优化" DockPanel.Dock="Right"
+                                    Style="{StaticResource StudioButton}" Padding="10,3" FontSize="11.5" Margin="6,0,0,0"
+                                    IsEnabled="False" Click="OnOptimizePhysicsClick"
+                                    ToolTip="在多组动作下自动搜索更稳的物理参数（降低穿模、抖动与拉伸），左右视口对比原版回放与候选回放。" />
+                            <Button x:Name="ApplyCandidateBtn" Content="应用候选" DockPanel.Dock="Right"
+                                    Style="{StaticResource PrimaryButton}" Padding="10,3" FontSize="11.5" Margin="6,0,0,0"
+                                    IsEnabled="False" Click="OnApplyPhysicsCandidateClick"
+                                    ToolTip="将优化后的候选物理配置写回当前打开的 IAS .zip 包（自动在 data\backups\ 保留上一步与最原始备份）。" />
+                            <Button x:Name="SaveCandidateBtn" Content="另存候选包" DockPanel.Dock="Right"
+                                    Style="{StaticResource StudioButton}" Padding="10,3" FontSize="11.5" Margin="6,0,0,0"
+                                    IsEnabled="False" Click="OnSavePhysicsCandidateClick"
+                                    ToolTip="将自动优化产出的改进物理配置另存为新的 IAS .zip 包（不改动原文件）。" />
+                            <Button x:Name="RestorePhysicsBtn" Content="恢复原始物理" DockPanel.Dock="Right"
+                                    Style="{StaticResource StudioButton}" Padding="9,3" FontSize="11.5" Margin="6,0,0,0"
+                                    IsEnabled="False" Click="OnRestoreOriginalPhysicsClick"
+                                    ToolTip="恢复至首次应用候选物理前备份的最原始 IAS .zip 包。" />
+                            <Button x:Name="UndoPhysicsBtn" Content="撤销应用" DockPanel.Dock="Right"
+                                    Style="{StaticResource StudioButton}" Padding="9,3" FontSize="11.5" Margin="6,0,0,0"
+                                    IsEnabled="False" Click="OnUndoPhysicsApplyClick"
+                                    ToolTip="撤销上一次「应用候选」操作，退回上一步物理配置。" />
+                            <Button x:Name="CancelPhysicsBtn" Content="取消优化" DockPanel.Dock="Right"
+                                    Style="{StaticResource StudioButton}" Padding="9,3" FontSize="11.5" Margin="6,0,0,0"
+                                    Visibility="Collapsed" Click="OnCancelPhysicsJobClick" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- 批量导出可点击结果列表（无弹窗，点击即加载预览） -->
+                <Border x:Name="BatchResultsPanel" Grid.Row="4" Visibility="Visible" MaxHeight="225"
+                        Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Background="#161C26" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1" Padding="10,6">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <WrapPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Text="已导出" Foreground="{StaticResource AccentGoldBrush}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <TextBlock x:Name="BatchResultsSummaryText" Text="{Binding SessionExportsSummaryText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </WrapPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="{Binding ToggleSelectAllButtonText}" Padding="8,2" FontSize="11" Margin="0,0,6,0"
+                                            Style="{StaticResource StudioButton}" Click="OnToggleSelectAllSessionExportsClick"
+                                            IsEnabled="{Binding HasSessionExports}" />
+                                    <CheckBox Content="保留各自底子" IsChecked="{Binding RebuildKeepOriginalBases}"
+                                              VerticalAlignment="Center" FontSize="11" Margin="0,0,6,0"
+                                              ToolTip="勾选后重建时保留每个 Mod 原先使用的底子护甲/头盔配对；取消则统一改用当前右侧选中的底子。" />
+                                    <Button Content="{Binding RebuildSelectedButtonText}" Padding="9,2" FontSize="11" Margin="0,0,6,0"
+                                            Style="{StaticResource PrimaryButton}" Click="OnRebuildAllSessionExportsClick"
+                                            IsEnabled="{Binding CanRebuildSelected}"
+                                            ToolTip="按当前界面参数重建勾选的记录；重建前自动备份旧 .zip 到 data\backups\（关闭软件自动清空）" />
+                                    <Button Content="清空" Padding="7,2" FontSize="11" Margin="0,0,6,0"
+                                            Style="{StaticResource StudioButton}" Click="OnClearSessionExportsClick"
+                                            IsEnabled="{Binding IsNotBusy}" />
+                                    <Button Content="打开导出目录" Padding="8,2" FontSize="11" Margin="0,0,6,0"
+                                            Style="{StaticResource StudioButton}" Click="OnOpenBatchResultsDirClick" />
+                                    <Button x:Name="BatchResultsToggleBtn" Content="▾" Width="24" Height="22" Padding="0"
+                                            Style="{StaticResource StudioButton}" Click="OnToggleBatchResultsCollapseClick"
+                                            ToolTip="折叠 / 展开已导出列表" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <ListBox Grid.Row="1" x:Name="BatchResultsList"
+                                 ItemsSource="{Binding SessionExports}"
+                                 BorderThickness="0" Background="{StaticResource BgPrimaryBrush}"
+                                 SelectionChanged="OnBatchResultSelectionChanged"
+                                 HorizontalContentAlignment="Stretch"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="2,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                  VerticalAlignment="Center" Margin="2,0,6,0"
+                                                  Click="OnSessionExportCheckClick" />
+                                        <Border Grid.Column="1" CornerRadius="4" Padding="5,2" Margin="0,0,8,0" Background="#232A36" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding StatusText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#82D4A6" />
+                                        </Border>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding ModeLabel}" Foreground="{StaticResource AccentGoldBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding OutputFileName}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding BaseSummary, Mode=OneWay}" />
+                                                <Run Text=" · " />
+                                                <Run Text="{Binding ParamsSummary, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="回填再编辑" Padding="8,2" FontSize="11" Margin="0,0,6,0"
+                                                    Style="{StaticResource StudioButton}" Tag="{Binding}"
+                                                    Click="OnRefillSessionExportClick"
+                                                    IsEnabled="{Binding DataContext.IsNotBusy, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                            <Button Content="定位" Padding="8,2" FontSize="11"
+                                                    Style="{StaticResource StudioButton}" Click="OnLocateBatchResultItemClick" Tag="{Binding OutputPath}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <GridSplitter Grid.Column="3" HorizontalAlignment="Stretch" Background="{StaticResource BgPrimaryBrush}" />
+
+            <!-- 右栏：导出面板 + 日志 -->
+            <Border Grid.Column="4" Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1,0,0,0" Padding="10">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="155" />
+                    </Grid.RowDefinitions>
+
+                    <!-- 输出名称与眼球兼容选项 -->
+                    <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                        <TextBlock Text="导出名称" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                        <TextBox Text="{Binding ModName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" />
+
+                        <CheckBox Content="禁用眼球瞳孔放大"
+                                  IsChecked="{Binding DisableEyeDilation}"
+                                  ToolTip="针对 Source / GMod 模型（.vpk / .gma）：源材质常通过 $dilation 参数动态放大瞳孔。若导出后出现瞳孔偏大、发空或虹膜撑出眼睑，勾选此项可强制取消放大、保留贴图原始瞳孔大小。平时默认无需勾选。"
+                                  Margin="0,0,0,5" />
+                        <CheckBox Content="强制眼球材质不透明"
+                                  IsChecked="{Binding ForceOpaqueEyeMaterials}"
+                                  ToolTip="针对 Source / GMod 模型（.vpk / .gma）：若导出后眼球变透明、眼眶发空或出现半透明/镂空穿帮，勾选此项可跳过眼球材质的 $translucent / $alphatest 透明通道判定，强制按普通不透明材质转换。平时默认无需勾选。"
+                                  Margin="0,0,0,6" />
+
+                        <Grid Margin="0,0,0,5"
+                              ToolTip="在「禁用眼球瞳孔放大」之外进一步手动缩放虹膜与瞳孔的 UV 采样范围：调小（如 0.85）缩小眼睛，调大（如 1.15）放大眼睛。仅影响使用 EyeRefract / Eyes 且无真实 $basetexture 的 Source / VPK 眼球模型，不影响普通贴图脸模和 PMX/FBX/GLB。">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="64" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="虹膜缩放比例（0.5–1.5，默认 1.0）" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBox Grid.Column="1" Text="{Binding IrisScaleText, UpdateSourceTrigger=PropertyChanged}" Padding="4,2" FontSize="12" TextAlignment="Center" />
+                            <Button Grid.Column="2" Content="重置" Style="{StaticResource StudioButton}" Padding="7,2" FontSize="11" Margin="5,0,0,0" Click="OnResetIrisScaleClick" />
+                        </Grid>
+
+                        <Grid ToolTip="围绕颈/头接缝等比缩放头部网格，不碰材质与 id。普通 Mod 现行比例为 8/7；IAS 导出在默认值时保持原有 1.0 比例，改动后按相对倍率同步生效。">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="64" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="头部缩放比例（0.5–2.0，默认 1.1429）" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBox Grid.Column="1" Text="{Binding HeadScaleText, UpdateSourceTrigger=PropertyChanged}" Padding="4,2" FontSize="12" TextAlignment="Center" />
+                            <Button Grid.Column="2" Content="重置" Style="{StaticResource StudioButton}" Padding="7,2" FontSize="11" Margin="5,0,0,0" Click="OnResetHeadScaleClick" />
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- 导出选项卡 -->
+                    <TabControl Grid.Row="1" Margin="0,0,0,8"
+                                Style="{StaticResource ExportModeTabControl}"
+                                ItemContainerStyle="{StaticResource ExportModeTabItem}">
+                        <!-- Tab 1: 普通 Mod -->
+                        <TabItem Header="普通 Mod">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
+                                <StackPanel>
+                                    <TextBlock Text="普通 Mod 输出目录" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Text="{Binding OrdinaryOutputDirectory, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" />
+                                        <Button Grid.Column="1" Content="浏览..." Style="{StaticResource StudioButton}" Click="OnBrowseOrdinaryOutputDirectoryClick" Margin="0,0,6,0" />
+                                        <Button Grid.Column="2" Content="打开目录" Style="{StaticResource StudioButton}" Click="OnOpenOrdinaryOutputDirectoryClick" ToolTip="在资源管理器中打开普通 Mod 导出目录" />
+                                    </Grid>
+
+                                    <StackPanel>
+                                        <TextBlock Text="目标护甲（输入关键词实时联想，如 DP / B-01）" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                                        <views:SearchableDropdown Margin="0,0,0,8"
+                                                                  ItemsSource="{Binding FilteredArmors}"
+                                                                  SelectedItem="{Binding SelectedArmor, Mode=TwoWay}"
+                                                                  SearchText="{Binding ArmorSearchText, Mode=TwoWay}"
+                                                                  DisplayMemberPath="DisplayLabel"
+                                                                  PlaceholderText="输入关键词联想护甲，如 DP / B-01..."
+                                                                  SearchBoxToolTip="输入关键词联想护甲，如 DP / B-01 / FS"
+                                                                  ToggleToolTip="展开全部护甲" />
+
+                                        <CheckBox Content="同步替换同套装头盔"
+                                                  IsChecked="{Binding SyncMatchingHelmet}"
+                                                  Margin="0,0,0,6" />
+
+                                        <TextBlock Text="{Binding HelmetSyncHint}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,6">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{StaticResource SuccessGreenBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsHelmetSyncWarning}" Value="True">
+                                                            <Setter Property="Foreground" Value="{StaticResource WarnAmberBrush}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding HelmetSyncHint}" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+
+                                        <StackPanel IsEnabled="{Binding IsManualHelmetSelectionEnabled}">
+                                            <TextBlock Text="目标头盔（输入关键词实时联想）" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                                            <views:SearchableDropdown Margin="0,0,0,8"
+                                                                      ItemsSource="{Binding FilteredHelmets}"
+                                                                      SelectedItem="{Binding SelectedHelmet, Mode=TwoWay}"
+                                                                      SearchText="{Binding HelmetSearchText, Mode=TwoWay}"
+                                                                      DisplayMemberPath="DisplayLabel"
+                                                                      PlaceholderText="输入关键词联想头盔..."
+                                                                      SearchBoxToolTip="输入关键词联想头盔"
+                                                                      ToggleToolTip="展开全部头盔" />
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <CheckBox Content="头身合并（头并进护甲，目标头盔隐藏）"
+                                              IsChecked="{Binding MergeHeadIntoBody}"
+                                              ToolTip="开启后将自定义角色的头放入目标护甲胸部最外层、身体放次外层，并将所选目标头盔写成隐藏空壳。目标护甲胸部仅单层时会自动回退为常规模式。"
+                                              Margin="0,4,0,6" />
+
+                                    <CheckBox Content="打包为 .zip" IsChecked="{Binding PackageAsZip}" Margin="0,2,0,10" />
+
+                                    <TextBlock Text="{Binding OrdinaryExportNamePreview}"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               FontSize="11"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding OrdinaryExportNamePreview}"
+                                               Margin="0,0,0,5" />
+
+                                    <Button Content="导出单个普通 Mod"
+                                            Style="{StaticResource PrimaryButton}"
+                                            Height="34"
+                                            Click="OnExportOrdinaryModClick"
+                                            IsEnabled="{Binding IsNotBusy}"
+                                            Margin="0,0,0,8" />
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Content="{Binding BatchExportButtonText}" Style="{StaticResource StudioButton}" Click="OnBatchExportOrdinaryClick" IsEnabled="{Binding CanBatchExport}" Margin="0,0,6,0" />
+                                        <Button Grid.Column="1" Content="{Binding BatchRetryButtonText}" Style="{StaticResource StudioButton}" Click="OnBatchRetryOrdinaryClick" IsEnabled="{Binding CanBatchRetry}" Margin="0,0,6,0" />
+                                        <Button Grid.Column="2" Content="取消" Style="{StaticResource StudioButton}" Click="OnCancelExportClick" IsEnabled="{Binding CanCancelExport}" />
+                                    </Grid>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+
+                        <!-- Tab 2: IAS Mod -->
+                        <TabItem Header="IAS Mod">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
+                                <StackPanel>
+                                    <TextBlock Text="IAS 输出目录" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Grid.Column="0" Text="{Binding IasOutputDirectory, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" />
+                                        <Button Grid.Column="1" Content="浏览..." Style="{StaticResource StudioButton}" Click="OnBrowseIasOutputDirectoryClick" Margin="0,0,6,0" />
+                                        <Button Grid.Column="2" Content="打开目录" Style="{StaticResource StudioButton}" Click="OnOpenIasOutputDirectoryClick" ToolTip="在资源管理器中打开 IAS 导出目录" />
+                                    </Grid>
+
+                                    <TextBlock Text="IAS 底子护甲（输入关键词实时联想，如 A-35 / DP）" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                                    <views:SearchableDropdown Margin="0,0,0,6"
+                                                              ItemsSource="{Binding FilteredIasBaseArmors}"
+                                                              SelectedItem="{Binding SelectedIasBaseArmor, Mode=TwoWay}"
+                                                              SearchText="{Binding IasArmorSearchText, Mode=TwoWay}"
+                                                              DisplayMemberPath="DisplayLabel"
+                                                              PlaceholderText="输入关键词联想 IAS 底子护甲..."
+                                                              SearchBoxToolTip="输入关键词联想 IAS 底子护甲，如 A-35 / DP / 哈希编号"
+                                                              ToggleToolTip="展开全部 IAS 底子护甲" />
+
+                                    <CheckBox Content="同步替换同套装头盔"
+                                              IsChecked="{Binding IasSyncMatchingHelmet}"
+                                              Margin="0,0,0,4" />
+
+                                    <TextBlock Text="{Binding IasHelmetSyncHint}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,6">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{StaticResource SuccessGreenBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsIasHelmetSyncWarning}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource WarnAmberBrush}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IasHelmetSyncHint}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+
+                                    <StackPanel IsEnabled="{Binding IsManualIasHelmetSelectionEnabled}">
+                                        <TextBlock Text="IAS 底子头盔（输入关键词实时联想）" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                                        <views:SearchableDropdown Margin="0,0,0,8"
+                                                                  ItemsSource="{Binding FilteredIasBaseHelmets}"
+                                                                  SelectedItem="{Binding SelectedIasBaseHelmet, Mode=TwoWay}"
+                                                                  SearchText="{Binding IasHelmetSearchText, Mode=TwoWay}"
+                                                                  DisplayMemberPath="DisplayLabel"
+                                                                  PlaceholderText="输入关键词联想 IAS 底子头盔..."
+                                                                  SearchBoxToolTip="输入关键词联想 IAS 底子头盔"
+                                                                  ToggleToolTip="展开全部 IAS 底子头盔" />
+                                    </StackPanel>
+
+                                    <CheckBox Content="批量导出自动轮换底子"
+                                              IsChecked="{Binding IasBatchRotateBases}"
+                                              ToolTip="勾选后，批量导出 IAS Mod 会跳过无名 0x... 占位条目，从上到下依次更换正式底子护甲与头盔；取消勾选则固定使用当前选中的底子。"
+                                              Margin="0,0,0,8" />
+
+                                    <CheckBox Content="使用女性骨架 (Female，取消勾选则为 Male)" IsChecked="{Binding IasRigFemale}" Margin="0,0,0,8" />
+                                    <CheckBox Content="启用 IAS 物理" IsChecked="{Binding IasWithPhysics}" Margin="0,0,0,8" />
+                                    <CheckBox Content="自动生成物理链" IsChecked="{Binding IasAutoPhysics}" IsEnabled="{Binding IasWithPhysics}" Margin="0,0,0,12" />
+
+                                    <Button Content="导出单个 IAS 2.0 Mod"
+                                            Style="{StaticResource PrimaryButton}"
+                                            Height="34"
+                                            Click="OnExportIasModClick"
+                                            IsEnabled="{Binding IsNotBusy}"
+                                            Margin="0,0,0,8" />
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0" Content="{Binding BatchExportButtonText}" Style="{StaticResource StudioButton}" Click="OnBatchExportIasClick" IsEnabled="{Binding CanBatchExport}" Margin="0,0,6,0" />
+                                        <Button Grid.Column="1" Content="{Binding BatchRetryButtonText}" Style="{StaticResource StudioButton}" Click="OnBatchRetryIasClick" IsEnabled="{Binding CanBatchRetry}" Margin="0,0,6,0" />
+                                        <Button Grid.Column="2" Content="取消" Style="{StaticResource StudioButton}" Click="OnCancelExportClick" IsEnabled="{Binding CanCancelExport}" />
+                                    </Grid>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                    </TabControl>
+
+                    <!-- 日志 -->
+                    <Grid Grid.Row="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,4">
+                            <TextBlock Text="日志" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+                            <ProgressBar Width="110" Height="5" HorizontalAlignment="Right" IsIndeterminate="{Binding IsBusy}" />
+                        </Grid>
+                        <TextBox Grid.Row="1"
+                                 x:Name="LogTextBox"
+                                 Text="{Binding LogText, Mode=OneWay}"
+                                 IsReadOnly="True"
+                                 TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto"
+                                 FontFamily="Consolas"
+                                 FontSize="11"
+                                 Background="#0D1118" />
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 底部状态栏 -->
+        <Border Grid.Row="2" Background="#0D1118" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="12,0">
+            <Grid>
+                <TextBlock Text="{Binding GameDataStatus}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding RuntimeSummary}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

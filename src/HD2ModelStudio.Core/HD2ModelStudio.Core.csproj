@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>HD2ModelStudio.Core</RootNamespace>
+    <AssemblyName>HD2ModelStudio.Core</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\vendor\HD2ModManager\HD2SourceModel\HD2SourceModel.csproj" />
+    <ProjectReference Include="..\..\vendor\HD2ModManager\HD2ModAdaptation\HD2ModAdaptation.csproj" />
+    <ProjectReference Include="..\..\vendor\HD2ModManager\HD2GameItemAssets\HD2GameItemAssets.csproj" />
+    <ProjectReference Include="..\..\vendor\HD2ModManager\HD2SourceMigration\HD2SourceMigration.csproj" />
+    <ProjectReference Include="..\..\vendor\HD2ModManager\Decryptor\Decryptor.csproj" />
+  </ItemGroup>
+
+</Project>
