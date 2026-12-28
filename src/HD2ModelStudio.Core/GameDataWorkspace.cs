@@ -636,4 +636,106 @@ public sealed class GameDataWorkspace
 
 		return preferred;
 	}
+
+	private Dictionary<ulong, List<(uint KitId, uint KitType, string Name)>>? sharedUnitIndex;
+
+	private Dictionary<ulong, List<(uint KitId, uint KitType, string Name)>> EnsureSharedUnitIndex()
+	{
+		if (sharedUnitIndex is not null)
+			return sharedUnitIndex;
+
+		var index = new Dictionary<ulong, List<(uint KitId, uint KitType, string Name)>>();
+		foreach (var kit in ArmorTargets.Concat(HelmetTargets))
+		{
+			var seen = new HashSet<ulong>();
+			foreach (var piece in kit.RawRecord.Pieces)
+			{
+				if (piece.UnitAsset.NameHash == 0 || piece.Slot == CustomizationKitSlot.Cape)
+					continue;
+				if (!seen.Add(piece.UnitAsset.NameHash))
+					continue;
+				if (!index.TryGetValue(piece.UnitAsset.NameHash, out var list))
+				{
+					list = [];
+					index[piece.UnitAsset.NameHash] = list;
+				}
+				list.Add((kit.KitId, kit.KitType, kit.Name));
+			}
+		}
+
+		sharedUnitIndex = index;
+		return index;
+	}
+
+	/// <summary>
+	/// 纯内存分析当前所选普通 Mod 目标护甲/头盔的 Unit 部件（排除披风）是否被其他原版护甲/头盔共用。
+	/// </summary>
+	public SharedPartsReport AnalyzeSharedParts(ArmorTargetSummary? targetArmor, ArmorTargetSummary? targetHelmet)
+	{
+		if (targetArmor is null && targetHelmet is null)
+			return SharedPartsReport.Empty;
+
+		var index = EnsureSharedUnitIndex();
+		var selectedKitIds = new HashSet<uint>();
+		var targetHashes = new HashSet<ulong>();
+
+		foreach (var kit in new[] { targetArmor, targetHelmet })
+		{
+			if (kit is null) continue;
+			selectedKitIds.Add(kit.KitId);
+			foreach (var piece in kit.RawRecord.Pieces)
+			{
+				if (piece.UnitAsset.NameHash != 0 && piece.Slot != CustomizationKitSlot.Cape)
+					targetHashes.Add(piece.UnitAsset.NameHash);
+			}
+		}
+
+		var allAffectedOtherKits = new Dictionary<uint, string>();
+		var conflicts = new List<SharedUnitConflict>();
+
+		foreach (var hash in targetHashes)
+		{
+			if (!index.TryGetValue(hash, out var kits))
+				continue;
+
+			var others = kits
+				.Where(k => !selectedKitIds.Contains(k.KitId))
+				.OrderBy(k => k.KitType)
+				.ThenBy(k => k.Name, StringComparer.OrdinalIgnoreCase)
+				.ToArray();
+
+			if (others.Length == 0)
+				continue;
+
+			var names = others.Select(k => k.Name).Distinct(StringComparer.Ordinal).ToArray();
+			conflicts.Add(new SharedUnitConflict(hash, names));
+			foreach (var k in others)
+				allAffectedOtherKits.TryAdd(k.KitId, k.Name);
+		}
+
+		if (conflicts.Count == 0)
+			return SharedPartsReport.Empty;
+
+		var sortedConflicts = conflicts
+			.OrderByDescending(c => c.OtherKitNames.Count)
+			.ThenBy(c => c.UnitHash)
+			.ToArray();
+
+		var sortedOtherNames = allAffectedOtherKits.Values
+			.OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+			.ToArray();
+
+		return new SharedPartsReport(sortedOtherNames.Length, sortedOtherNames, sortedConflicts);
+	}
+}
+
+public sealed record SharedUnitConflict(ulong UnitHash, IReadOnlyList<string> OtherKitNames);
+
+public sealed record SharedPartsReport(
+	int AffectedOtherKitCount,
+	IReadOnlyList<string> AffectedOtherKitNames,
+	IReadOnlyList<SharedUnitConflict> UnitConflicts)
+{
+	public static readonly SharedPartsReport Empty = new(0, [], []);
+	public bool HasConflicts => AffectedOtherKitCount > 0;
 }

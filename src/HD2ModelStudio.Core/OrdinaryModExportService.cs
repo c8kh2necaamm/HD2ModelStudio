@@ -81,7 +81,7 @@ public sealed partial class OrdinaryModExportService
 			var fullSource = Path.GetFullPath(options.SourcePath);
 			var defaultName = GetOriginalSourceName(fullSource);
 			var rawModName = string.IsNullOrWhiteSpace(options.ModName) ? defaultName : options.ModName;
-			var effectiveName = BuildOutputModName(rawModName, options.TargetArmor);
+			var effectiveName = BuildOutputModName(rawModName, options.TargetArmor, options.MergeHeadIntoBody);
 			var safeName = SanitizeFileName(effectiveName);
 
 			var outputRoot = Path.GetFullPath(options.OutputDirectory);
@@ -229,6 +229,7 @@ public sealed partial class OrdinaryModExportService
 					outputDir,
 					targetArmor,
 					targetHelmet,
+					avatar,
 					options.MergeHeadIntoBody,
 					warnings,
 					progress,
@@ -300,6 +301,7 @@ public sealed partial class OrdinaryModExportService
 		string outputDir,
 		ArmorTargetSummary? targetArmor,
 		ArmorTargetSummary? targetHelmet,
+		UnitTransformInfo avatar,
 		bool mergeHeadIntoBody,
 		List<string> warnings,
 		IProgress<string>? progress,
@@ -466,7 +468,7 @@ public sealed partial class OrdinaryModExportService
 			var basePayload = await ReadPayloadAsync(baseEntry).ConfigureAwait(false);
 			var baseModel = new UnitMeshReader().Read(basePayload.TocData, basePayload.GpuResourceData);
 			var selfMesh = new GameDataUnitMesh(baseEntry.AssetKey, baseEntry.SourceFileName, basePayload, baseModel);
-			var hidden = new CanonicalHiddenUnitBuilder().Build(selfMesh, UnitTransformInfo.Empty, minifyCullingMeshes: true);
+			var hidden = new CanonicalHiddenUnitBuilder().Build(selfMesh, avatar, minifyCullingMeshes: true);
 
 			foreach (var hiddenHash in hiddenHashes)
 			{
@@ -508,23 +510,25 @@ public sealed partial class OrdinaryModExportService
 	/// <summary>
 	/// 在普通 Mod 导出文件名后追加替换的目标护甲型号（如 DP-8“山峦鳞甲” → 角色名_DP-8）。
 	/// </summary>
-	public static string BuildOutputModName(string baseModName, ArmorTargetSummary? targetArmor)
+	public static string BuildOutputModName(string baseModName, ArmorTargetSummary? targetArmor, bool mergeHeadIntoBody = false)
 	{
 		var cleanBase = string.IsNullOrWhiteSpace(baseModName) ? "HD2ModelMod" : baseModName.Trim();
-		if (targetArmor is null || string.IsNullOrWhiteSpace(targetArmor.Name))
-			return cleanBase;
-
-		var armorTag = ExtractArmorModelCode(targetArmor.Name);
-		if (string.IsNullOrWhiteSpace(armorTag))
-			return cleanBase;
-
-		if (cleanBase.EndsWith("_" + armorTag, StringComparison.OrdinalIgnoreCase) ||
-			cleanBase.EndsWith("-" + armorTag, StringComparison.OrdinalIgnoreCase))
+		var result = cleanBase;
+		if (targetArmor is not null && !string.IsNullOrWhiteSpace(targetArmor.Name))
 		{
-			return cleanBase;
+			var armorTag = ExtractArmorModelCode(targetArmor.Name);
+			if (!string.IsNullOrWhiteSpace(armorTag) &&
+				!result.EndsWith("_" + armorTag, StringComparison.OrdinalIgnoreCase) &&
+				!result.EndsWith("-" + armorTag, StringComparison.OrdinalIgnoreCase))
+			{
+				result = $"{result}_{armorTag}";
+			}
 		}
 
-		return $"{cleanBase}_{armorTag}";
+		if (mergeHeadIntoBody && !result.EndsWith("_头身合并", StringComparison.OrdinalIgnoreCase))
+			result = $"{result}_头身合并";
+
+		return result;
 	}
 
 	/// <summary>

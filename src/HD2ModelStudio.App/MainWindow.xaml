@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:rendering="clr-namespace:HD2ModelStudio.App.Rendering"
         xmlns:views="clr-namespace:HD2ModelStudio.App.Views"
-        Title="HD2 Model Studio v0.3.21"
+        Title="HD2 Model Studio v0.3.23"
         Width="1480" Height="920"
         MinWidth="1180" MinHeight="760"
         Background="{StaticResource BgPrimaryBrush}"
@@ -34,7 +34,7 @@
                         <TextBlock Text="HD2" Foreground="#12151B" FontWeight="Bold" FontSize="12" />
                     </Border>
                     <TextBlock Text="Model Studio" FontSize="15.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
-                    <TextBlock Text="v0.3.21" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="0,2,0,0" />
+                    <TextBlock Text="v0.3.23" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="0,2,0,0" />
                 </StackPanel>
 
                 <!-- 游戏 data 目录 -->
@@ -527,6 +527,43 @@
                                                                       ToggleToolTip="展开全部头盔" />
                                         </StackPanel>
                                     </StackPanel>
+
+                                    <Border Background="#2B2418"
+                                            BorderBrush="{StaticResource WarnAmberBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="4"
+                                            Padding="8,6"
+                                            Margin="0,0,0,8">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasSharedPartsConflict}" Value="False">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding SharedPartsHeadline}"
+                                                       Foreground="{StaticResource WarnAmberBrush}"
+                                                       FontSize="11.5"
+                                                       TextWrapping="Wrap" />
+                                            <Expander Header="查看共用部件明细"
+                                                      Foreground="{StaticResource TextSecondaryBrush}"
+                                                      FontSize="11"
+                                                      Margin="0,3,0,0"
+                                                      IsExpanded="False">
+                                                <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto" Margin="0,4,0,0">
+                                                    <TextBlock Text="{Binding SharedPartsDetails}"
+                                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                                               FontFamily="Consolas"
+                                                               FontSize="11"
+                                                               TextWrapping="Wrap" />
+                                                </ScrollViewer>
+                                            </Expander>
+                                        </StackPanel>
+                                    </Border>
 
                                     <CheckBox Content="头身合并（头并进护甲，目标头盔隐藏）"
                                               IsChecked="{Binding MergeHeadIntoBody}"

@@ -24,6 +24,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
 	private string iasHelmetSearchText = "";
 	private string helmetSyncHint = "";
 	private bool isHelmetSyncWarning;
+	private bool hasSharedPartsConflict;
+	private string sharedPartsHeadline = "";
+	private string sharedPartsDetails = "";
 	private bool packageAsZip = true;
 	private bool disableEyeDilation;
 	private bool forceOpaqueEyeMaterials;
@@ -365,7 +368,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
 	public bool MergeHeadIntoBody
 	{
 		get => mergeHeadIntoBody;
-		set => SetField(ref mergeHeadIntoBody, value);
+		set
+		{
+			if (SetField(ref mergeHeadIntoBody, value))
+				OnPropertyChanged(nameof(OrdinaryExportNamePreview));
+		}
 	}
 
 	public bool SyncMatchingHelmet
@@ -464,6 +471,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 				OnPropertyChanged(nameof(OrdinaryExportNamePreview));
 				if (syncMatchingHelmet)
 					SyncHelmetToSelectedArmor();
+				UpdateSharedPartsWarning();
 			}
 		}
 	}
@@ -473,7 +481,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 		get
 		{
 			var baseName = string.IsNullOrWhiteSpace(modName) ? "HD2ModelMod" : modName.Trim();
-			var effective = OrdinaryModExportService.BuildOutputModName(baseName, selectedArmor);
+			var effective = OrdinaryModExportService.BuildOutputModName(baseName, selectedArmor, mergeHeadIntoBody);
 			return packageAsZip ? $"将导出：{effective}.zip" : $"将导出：{effective}/";
 		}
 	}
@@ -481,7 +489,62 @@ public sealed class MainViewModel : INotifyPropertyChanged
 	public ArmorTargetSummary? SelectedHelmet
 	{
 		get => selectedHelmet;
-		set => SetField(ref selectedHelmet, value);
+		set
+		{
+			if (SetField(ref selectedHelmet, value))
+				UpdateSharedPartsWarning();
+		}
+	}
+
+	public bool HasSharedPartsConflict
+	{
+		get => hasSharedPartsConflict;
+		private set => SetField(ref hasSharedPartsConflict, value);
+	}
+
+	public string SharedPartsHeadline
+	{
+		get => sharedPartsHeadline;
+		private set => SetField(ref sharedPartsHeadline, value);
+	}
+
+	public string SharedPartsDetails
+	{
+		get => sharedPartsDetails;
+		private set => SetField(ref sharedPartsDetails, value);
+	}
+
+	private void UpdateSharedPartsWarning()
+	{
+		if (Workspace is null || (selectedArmor is null && selectedHelmet is null))
+		{
+			HasSharedPartsConflict = false;
+			SharedPartsHeadline = "";
+			SharedPartsDetails = "";
+			return;
+		}
+
+		var report = Workspace.AnalyzeSharedParts(selectedArmor, selectedHelmet);
+		if (!report.HasConflicts)
+		{
+			HasSharedPartsConflict = false;
+			SharedPartsHeadline = "";
+			SharedPartsDetails = "";
+			return;
+		}
+
+		var previewNames = report.AffectedOtherKitNames.Take(4).ToArray();
+		var suffix = report.AffectedOtherKitNames.Count > 4 ? $" 等 {report.AffectedOtherKitCount} 套" : "";
+		SharedPartsHeadline = $"⚠ 共用部件会连带影响其他 {report.AffectedOtherKitCount} 套：{string.Join("、", previewNames)}{suffix}";
+
+		SharedPartsDetails = string.Join(Environment.NewLine, report.UnitConflicts.Select(c =>
+		{
+			var shortHash = c.UnitHash.ToString("x16")[..8];
+			var list = string.Join("、", c.OtherKitNames.Take(5));
+			var more = c.OtherKitNames.Count > 5 ? " 等" : "";
+			return $"部件 {shortHash}...：{c.OtherKitNames.Count} 套（{list}{more}）";
+		}));
+		HasSharedPartsConflict = true;
 	}
 
 	public bool IasSyncMatchingHelmet
@@ -593,6 +656,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
 			SyncHelmetToSelectedArmor();
 		else if (SelectedHelmet is null && FilteredHelmets.Count > 0)
 			SelectedHelmet = FilteredHelmets[0];
+
+		UpdateSharedPartsWarning();
 	}
 
 	public void SetIasBaseTargets(IReadOnlyList<IasBaseArchiveOption> bodies, IReadOnlyList<IasBaseArchiveOption> helmets)

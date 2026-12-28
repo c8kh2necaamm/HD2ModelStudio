@@ -1,4 +1,4 @@
-# HD2 Model Studio (`v0.3.21`)
+# HD2 Model Studio (`v0.3.23`)
 
 独立、便携、免污染宿主机环境的《绝地潜兵 2》(Helldivers 2) 角色模型转换与原版 IAS 物理/模型 3D 浏览工作台。
 
@@ -61,7 +61,7 @@ HD2ModelStudio/
 
 ```bash
 dotnet build HD2ModelStudio.sln -c Release
-dotnet publish src/HD2ModelStudio.App/HD2ModelStudio.App.csproj -c Release -r win-x64 --no-self-contained -o publish/HD2ModelStudio-v0.3.21-win-x64
+dotnet publish src/HD2ModelStudio.App/HD2ModelStudio.App.csproj -c Release -r win-x64 --no-self-contained -o publish/HD2ModelStudio-v0.3.23-win-x64
 ```
 
 ## 开源许可
