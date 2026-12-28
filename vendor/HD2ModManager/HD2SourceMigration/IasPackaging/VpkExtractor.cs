@@ -403,7 +403,7 @@ internal static class VpkExtractor
 		var layers = materialLayers.Select(layer => layer.Last()).Prepend(vpkPath)
 			.OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase).ToArray();
 		// 普通导入按文件名升序部署，后层覆盖；材质索引先命中优先，因此倒序读。
-		var matSources = layers.Reverse();
+		var matSources = Enumerable.Reverse(layers);
 		if (pak01 is not null)
 			matSources = matSources.Append(pak01);
 		var readSources = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);

@@ -148,7 +148,7 @@ internal sealed class AvatarPackage
 			.Select(p =>
 			{
 				var parts = p.Split('/');
-				int suffix = parts.Reverse().Zip(requested.Reverse()).TakeWhile(x => x.First.Equals(x.Second, StringComparison.OrdinalIgnoreCase)).Count();
+				int suffix = Enumerable.Reverse(parts).Zip(Enumerable.Reverse(requested)).TakeWhile(x => x.First.Equals(x.Second, StringComparison.OrdinalIgnoreCase)).Count();
 				int common = directory.Zip(parts).TakeWhile(x => x.First.Equals(x.Second, StringComparison.OrdinalIgnoreCase)).Count();
 				return (Path: p, Suffix: suffix, Distance: directory.Length + parts.Length - 2 * common);
 			}).OrderByDescending(x => x.Suffix).ThenBy(x => x.Distance).ToArray();

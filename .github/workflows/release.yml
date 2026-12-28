@@ -26,6 +26,7 @@ jobs:
           $out = "out/HD2ModelStudio-$tag-win-x64"
           dotnet publish src/HD2ModelStudio.App/HD2ModelStudio.App.csproj `
             -c Release -r win-x64 --no-self-contained -o $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem -Path $out -Recurse -Filter "*.pdb" | Remove-Item -Force
           Compress-Archive -Path "$out/*" -DestinationPath "HD2ModelStudio-$tag-win-x64.zip" -Force
 
