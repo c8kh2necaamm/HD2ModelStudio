@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.25
+- 窗口标题改为自动读取程序集版本号（`typeof(MainWindow).Assembly.GetName().Version`），移除 `MainWindow.xaml` 中硬编码的版本号。
+- `README.md` 标题移除版本号，保持为 `# HD2 Model Studio`。
+- 中间 3D 预览视口底色由 `#142132` 调整为低饱和蓝灰 `#1E242E`，降低蓝偏并与暗色界面更协调。
+- 便携导出目录支持自动跟随程序目录：默认 `data\exports\ordinary|ias` 在 `settings.json` 中存为 `null`；读取旧配置中指向其他目录的 `\data\exports\...` 时自动重映射到当前程序目录，避免改名或移动文件夹后仍指向旧路径。
+
 ## v0.3.24
 - 统一导出命名函数（`ExportNameFormatter`）：集中管理普通与 IAS 的基础名清洗、护甲型号提取、`头身合并` 后缀（由 `_头身合并` 改为 `_merged`）及 IAS 短标识（`_IAS`，已带不重复），供导出服务与两边预览 4 处共用。
 - IAS 导出页签新增与普通导出一致的实时导出名预览行（`将导出：<最终文件名>.zip`），位于导出按钮上方，随 Mod 名实时刷新。

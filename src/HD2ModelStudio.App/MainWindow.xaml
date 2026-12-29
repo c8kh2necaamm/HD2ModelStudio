@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:rendering="clr-namespace:HD2ModelStudio.App.Rendering"
         xmlns:views="clr-namespace:HD2ModelStudio.App.Views"
-        Title="HD2 Model Studio v0.3.23"
+        Title="HD2 Model Studio"
         Width="1480" Height="920"
         MinWidth="1180" MinHeight="760"
         Background="{StaticResource BgPrimaryBrush}"
@@ -216,7 +216,7 @@
                 </Border>
 
                 <!-- 双视口 3D 舞台 + 骨骼/碰撞体/交线 2D 叠加层 -->
-                <Border Grid.Row="1" x:Name="Stage" Background="#142132" ClipToBounds="True"
+                <Border Grid.Row="1" x:Name="Stage" Background="#1E242E" ClipToBounds="True"
                         MouseDown="OnStageDown"
                         MouseMove="OnStageMove"
                         MouseUp="OnStageUp"

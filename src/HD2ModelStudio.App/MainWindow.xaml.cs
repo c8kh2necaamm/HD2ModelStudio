@@ -89,13 +89,19 @@ public partial class MainWindow : Window
 		vm.ForceOpaqueEyeMaterials = settings.ForceOpaqueEyeMaterials;
 		vm.HeadScale = settings.HeadScale;
 		vm.IrisScale = settings.IrisScale;
+		var ver = typeof(MainWindow).Assembly.GetName().Version;
+		if (ver is not null)
+			Title = $"HD2 Model Studio v{ver.Major}.{ver.Minor}.{ver.Build}";
+
 		var legacyBase = string.IsNullOrWhiteSpace(settings.LastOutputDirectory) ? null : settings.LastOutputDirectory;
-		vm.OrdinaryOutputDirectory = !string.IsNullOrWhiteSpace(settings.LastOrdinaryOutputDirectory)
+		var rawOrd = !string.IsNullOrWhiteSpace(settings.LastOrdinaryOutputDirectory)
 			? settings.LastOrdinaryOutputDirectory
-			: (legacyBase is not null ? Path.Combine(legacyBase, "ordinary") : PortablePaths.OrdinaryExportsRoot);
-		vm.IasOutputDirectory = !string.IsNullOrWhiteSpace(settings.LastIasOutputDirectory)
+			: (legacyBase is not null ? Path.Combine(legacyBase, "ordinary") : null);
+		var rawIas = !string.IsNullOrWhiteSpace(settings.LastIasOutputDirectory)
 			? settings.LastIasOutputDirectory
-			: (legacyBase is not null ? Path.Combine(legacyBase, "ias") : PortablePaths.IasExportsRoot);
+			: (legacyBase is not null ? Path.Combine(legacyBase, "ias") : null);
+		vm.OrdinaryOutputDirectory = StudioSettings.ResolvePortableExportDirectory(rawOrd, PortablePaths.OrdinaryExportsRoot);
+		vm.IasOutputDirectory = StudioSettings.ResolvePortableExportDirectory(rawIas, PortablePaths.IasExportsRoot);
 
 		playTimer.Tick += OnPlayTimerTick;
 		Loaded += OnWindowLoaded;
@@ -1326,7 +1332,7 @@ public partial class MainWindow : Window
 		if (dialog.ShowDialog(this) == true)
 		{
 			vm.OrdinaryOutputDirectory = dialog.FolderName;
-			settings.LastOrdinaryOutputDirectory = dialog.FolderName;
+			settings.LastOrdinaryOutputDirectory = StudioSettings.NormalizeExportDirectoryForSave(dialog.FolderName, PortablePaths.OrdinaryExportsRoot);
 			settings.Save();
 		}
 	}
@@ -1341,7 +1347,7 @@ public partial class MainWindow : Window
 		if (dialog.ShowDialog(this) == true)
 		{
 			vm.IasOutputDirectory = dialog.FolderName;
-			settings.LastIasOutputDirectory = dialog.FolderName;
+			settings.LastIasOutputDirectory = StudioSettings.NormalizeExportDirectoryForSave(dialog.FolderName, PortablePaths.IasExportsRoot);
 			settings.Save();
 		}
 	}
@@ -2151,8 +2157,8 @@ public partial class MainWindow : Window
 
 	private void SaveExportDefaults()
 	{
-		settings.LastOrdinaryOutputDirectory = vm.OrdinaryOutputDirectory;
-		settings.LastIasOutputDirectory = vm.IasOutputDirectory;
+		settings.LastOrdinaryOutputDirectory = StudioSettings.NormalizeExportDirectoryForSave(vm.OrdinaryOutputDirectory, PortablePaths.OrdinaryExportsRoot);
+		settings.LastIasOutputDirectory = StudioSettings.NormalizeExportDirectoryForSave(vm.IasOutputDirectory, PortablePaths.IasExportsRoot);
 		settings.ExportAsZipByDefault = vm.PackageAsZip;
 		settings.DisableEyeDilation = vm.DisableEyeDilation;
 		settings.ForceOpaqueEyeMaterials = vm.ForceOpaqueEyeMaterials;

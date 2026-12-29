@@ -1,4 +1,4 @@
-# HD2 Model Studio (`v0.3.23`)
+# HD2 Model Studio
 
 独立、便携、免污染宿主机环境的《绝地潜兵 2》(Helldivers 2) 角色模型转换与原版 IAS 物理/模型 3D 浏览工作台。
 

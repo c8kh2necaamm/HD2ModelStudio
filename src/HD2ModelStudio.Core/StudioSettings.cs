@@ -49,4 +49,62 @@ public sealed class StudioSettings
 		var json = JsonSerializer.Serialize(this, JsonOptions);
 		File.WriteAllText(PortablePaths.SettingsPath, json);
 	}
+
+	/// <summary>
+	/// 解析便携导出目录：若保存的路径属于旧程序目录下的默认 data\exports\*，自动重映射到当前程序目录。
+	/// </summary>
+	public static string ResolvePortableExportDirectory(string? savedPath, string defaultPortableDir)
+	{
+		if (string.IsNullOrWhiteSpace(savedPath))
+			return defaultPortableDir;
+
+		try
+		{
+			var normalizedSaved = Path.TrimEndingDirectorySeparator(Path.GetFullPath(savedPath));
+			var normalizedDefault = Path.TrimEndingDirectorySeparator(Path.GetFullPath(defaultPortableDir));
+			if (string.Equals(normalizedSaved, normalizedDefault, StringComparison.OrdinalIgnoreCase))
+				return defaultPortableDir;
+
+			var normalizedAppRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(PortablePaths.AppRoot));
+			var isInsideCurrentApp = normalizedSaved.StartsWith(normalizedAppRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+			if (!isInsideCurrentApp)
+			{
+				var slashSaved = normalizedSaved.Replace('/', '\\');
+				if (slashSaved.EndsWith(@"\data\exports\ordinary", StringComparison.OrdinalIgnoreCase)
+					|| slashSaved.EndsWith(@"\data\exports\ias", StringComparison.OrdinalIgnoreCase)
+					|| slashSaved.EndsWith(@"\data\exports", StringComparison.OrdinalIgnoreCase))
+				{
+					return defaultPortableDir;
+				}
+			}
+
+			return savedPath;
+		}
+		catch
+		{
+			return defaultPortableDir;
+		}
+	}
+
+	/// <summary>
+	/// 保存导出目录时，若等于当前默认便携目录则存 null，避免程序目录改名/移动后失效。
+	/// </summary>
+	public static string? NormalizeExportDirectoryForSave(string? currentPath, string defaultPortableDir)
+	{
+		if (string.IsNullOrWhiteSpace(currentPath))
+			return null;
+
+		try
+		{
+			var normalizedCurrent = Path.TrimEndingDirectorySeparator(Path.GetFullPath(currentPath));
+			var normalizedDefault = Path.TrimEndingDirectorySeparator(Path.GetFullPath(defaultPortableDir));
+			return string.Equals(normalizedCurrent, normalizedDefault, StringComparison.OrdinalIgnoreCase)
+				? null
+				: currentPath;
+		}
+		catch
+		{
+			return currentPath;
+		}
+	}
 }
