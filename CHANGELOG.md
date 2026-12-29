@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.29
+- 「F4 差分管理」改为直接读写 `.patch_*` 包体内的 `owner` Lua 清单（`IasOwnerSwitchEditor` + `physics_preview.py`）：不再依赖成品包中不存在的 `*.difference.ini`，与上方「F4 外观切换」下拉框同源。
+- 支持对已导出及第三方 IAS 2.0 压缩包直接重命名或隐藏 F4 开关（隐藏时保留默认外观路由），通过 `PatchArchiveWriter` 写回 `.patch_*` 并执行字节级回读校验。
+
 ## v0.3.28
 - 根治多 PMX 压缩包导出普通 Mod 报错：`SourceRetargetPipeline.cs` 在 `SourceAssetArchive.IsEmbeddedCharacterPath(vpkPath)` 为真时改用 `SourceAssetArchive.OpenEmbeddedCharacter(vpkPath, modelStem)`，一次修复 `OrdinaryModExportService.cs` 与 `ModelImportSession.cs`。
 - 修复 `ModelImportSession.cs` 预览多 PMX 嵌入式压缩包时重复调用 `SourceMaterialSource.Open(sourcePaths)` 的问题：当 `archive is EmbeddedCharacterArchive` 时直接跳过。

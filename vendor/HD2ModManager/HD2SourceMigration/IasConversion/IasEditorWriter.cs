@@ -10,7 +10,8 @@ public sealed record IasModelEdit(double Thigh, double Round, double Chest, int[
     public AnimeTone? Tone { get; init; }
     public HairTone? Hair { get; init; }
     public IReadOnlyDictionary<string,IasSocketFrame?>? Sockets { get; init; }
-    public bool HasChanges => Sockets?.Count > 0 || Tone != null || HasBodyChanges || Sculpt is { Strength: not 0 } || Hidden.Length != 0;
+    public IReadOnlyList<IasOwnerSwitchEntry>? OwnerSwitches { get; init; }
+    public bool HasChanges => OwnerSwitches?.Any(e => e.HasChanges) == true || Sockets?.Count > 0 || Tone != null || HasBodyChanges || Sculpt is { Strength: not 0 } || Hidden.Length != 0;
     internal bool HasBodyChanges => Thigh != 0 || Round != 0 || Chest != 0 || Tuning != default;
 
     public Vec3 Transform(Vec3 p, double weight, IasFitMesh mesh, out double coverage)
@@ -28,6 +29,20 @@ public sealed partial class IasStandardConverter
     public static async Task<IReadOnlyDictionary<string,string>> WriteEditorAsync(
         IasPreviewPart outfit, IasModelEdit edit, string stage, CancellationToken ct)
     {
+        if (edit.OwnerSwitches is { Count: > 0 } ownerSwitches)
+        {
+            var changedSwitches = ownerSwitches.Where(e => e.HasChanges).ToArray();
+            if (changedSwitches.Length > 0)
+            {
+                var other = edit with { OwnerSwitches = null };
+                var staged = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+                if (other.HasChanges)
+                    foreach (var pair in await WriteEditorAsync(outfit, other, stage, ct).ConfigureAwait(false))
+                        staged.Add(pair.Key, pair.Value);
+                await WriteOwnerSwitchesAsync(outfit, changedSwitches, staged, stage, ct).ConfigureAwait(false);
+                return staged;
+            }
+        }
         if (edit.Sockets is { Count: > 0 } sockets)
         {
             var other = edit with { Sockets = null };

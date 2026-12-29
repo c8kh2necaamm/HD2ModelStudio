@@ -94,11 +94,11 @@ internal sealed partial class IasEditorWindow : Window
             Content = f4Panel,
             IsExpanded = false,
             Margin = new Thickness(0,2,0,8),
-            ToolTip = "按实际 F4 开关去重显示（改动同时生效于健壮/纤细两个体型），随保存写回 *.difference.ini。"
+            ToolTip = "直接读取与修改 IAS 包体 .patch_* 内的 F4 开关定义（改动同时生效于健壮/纤细两个体型）。"
         };
         top.Children.Add(f4Section);
-        var f4Entries = new List<(IasDifferenceSwitchEntry Original, CheckBox KeepBox, TextBox NameBox)>();
-        IReadOnlyList<IasDifferenceSwitchEntry> BuildSwitchEdits() => f4Entries
+        var f4Entries = new List<(IasOwnerSwitchEntry Original, CheckBox KeepBox, TextBox NameBox)>();
+        IReadOnlyList<IasOwnerSwitchEntry> BuildSwitchEdits() => f4Entries
             .Select(row => row.Original with
             {
                 Keep = row.KeepBox.IsChecked == true,
@@ -106,7 +106,7 @@ internal sealed partial class IasEditorWindow : Window
             })
             .ToArray();
         bool HasSwitchChanges() => f4Entries.Count > 0 && BuildSwitchEdits().Any(e => e.HasChanges);
-        void PopulateF4Switches(IReadOnlyList<IasDifferenceSwitchEntry> loadedSwitches)
+        void PopulateF4Switches(IReadOnlyList<IasOwnerSwitchEntry> loadedSwitches)
         {
             f4Entries.Clear();
             f4Panel.Children.Clear();
@@ -120,7 +120,7 @@ internal sealed partial class IasEditorWindow : Window
             f4Section.Header = $"F4 差分管理（{loadedSwitches.Count} 项）";
             f4Panel.Children.Add(new TextBlock
             {
-                Text = "改动同时生效于两个体型；仅修改 *.difference.ini。",
+                Text = "改动同时生效于两个体型；直接写回 .patch_*。",
                 FontSize = 11,
                 Foreground = Brushes.LightSlateGray,
                 TextWrapping = TextWrapping.Wrap,
@@ -576,16 +576,10 @@ internal sealed partial class IasEditorWindow : Window
                 {
                     savedPath = await previewService.RestoreOriginalAsync(package, lifetime.Token);
                 }
-                else if (edit.HasChanges)
-                {
-                    savedPath = await previewService.SaveModelEditsAsync(package, selected, edit, saveAsZipPath, lifetime.Token);
-                    if (hasSwitchChanges)
-                        await Task.Run(() => IasDifferenceSwitchEditor.ApplyEditsToZip(savedPath, savedPath, switchEdits), lifetime.Token);
-                }
                 else
                 {
-                    savedPath = string.IsNullOrWhiteSpace(saveAsZipPath) ? package.SourcePath : saveAsZipPath;
-                    await Task.Run(() => IasDifferenceSwitchEditor.ApplyEditsToZip(package.SourcePath, savedPath, switchEdits), lifetime.Token);
+                    var combinedEdit = hasSwitchChanges ? edit with { OwnerSwitches = switchEdits } : edit;
+                    savedPath = await previewService.SaveModelEditsAsync(package, selected, combinedEdit, saveAsZipPath, lifetime.Token);
                 }
                 LastSavedPath = savedPath;
                 done = true;
@@ -667,7 +661,7 @@ internal sealed partial class IasEditorWindow : Window
                 };
                 appearance.ItemsSource = outfit.Appearances;
                 appearance.SelectedIndex = 0;
-                PopulateF4Switches(IasDifferenceSwitchEditor.ReadSwitchesFromZip(package.SourcePath));
+                PopulateF4Switches(await IasStandardConverter.ListOwnerSwitchesAsync(outfit, token));
                 apply.IsEnabled = copy.IsEnabled = true;
                 sockets.IsEnabled = !string.IsNullOrWhiteSpace(gameDataDirectory);
                 Schedule();

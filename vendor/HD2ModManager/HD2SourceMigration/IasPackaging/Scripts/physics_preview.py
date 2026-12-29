@@ -1076,6 +1076,127 @@ def analyze(request, progress=None):
                 Attempts=len(seen)-1+filled_attempts, Rounds=rounds)
 
 
+
+
+def _parse_owner_decl(owner, key, optional=False):
+    rows = list(re.finditer(r"(?m)^[ \t]*local[ \t]+" + key + r"\s*=\s*", owner))
+    if optional and not rows:
+        return None, None, None
+    if len(rows) != 1:
+        raise ValueError("无法识别唯一的外观表 " + key)
+    offset = rows[0].end() - len("return ")
+    spans = {}
+    data = literal("return " + owner[rows[0].end():], declaration=True, spans=spans)
+    return data, spans, offset
+
+
+def list_difference_switches(owner):
+    """Read F4 free_parts switches directly from the compiled patch owner Lua table."""
+    model, _, _ = _parse_owner_decl(owner, "model")
+    domains = model.get("model", {}).get("domains", {})
+    results = []
+    for domain in ("head", "body"):
+        parts = domains.get(domain)
+        if not isinstance(parts, dict):
+            continue
+        for part in parts.values():
+            if not isinstance(part, dict):
+                continue
+            part_id = part.get("id")
+            if not isinstance(part_id, str) or not part_id:
+                continue
+            label = part.get("label") or part_id
+            results.append({
+                "Domain": domain,
+                "PartId": part_id,
+                "IsHelmet": domain == "head",
+                "OriginalName": label,
+                "DisplayName": label,
+                "Keep": True,
+            })
+    return results
+
+
+def apply_difference_switches(owner, changes):
+    """Rename or remove F4 switches inside the patch owner Lua table without touching unrelated code."""
+    model, m_spans, m_offset = _parse_owner_decl(owner, "model")
+    layouts, l_spans, l_offset = _parse_owner_decl(owner, "layouts", optional=True)
+    if "model" not in m_spans:
+        raise ValueError("外观表缺少 model 字段，无法保存 F4 差分")
+    domains = model.get("model", {}).get("domains", {})
+    if not isinstance(domains, dict):
+        raise ValueError("外观表 domains 结构异常，无法保存 F4 差分")
+
+    layouts_changed = False
+    for ch in changes:
+        domain = ch.get("Domain")
+        part_id = ch.get("PartId")
+        keep = bool(ch.get("Keep", True))
+        display_name = str(ch.get("DisplayName") or "").strip()
+        if domain not in ("head", "body") or not part_id:
+            continue
+        parts = domains.get(domain)
+        if not isinstance(parts, dict):
+            continue
+        is_array = list(parts) == list(range(1, len(parts) + 1))
+        found_key = None
+        for k, part in parts.items():
+            if isinstance(part, dict) and part.get("id") == part_id:
+                found_key = k
+                break
+        if found_key is None:
+            continue
+        part = parts[found_key]
+        if keep:
+            if display_name:
+                part["label"] = display_name
+        else:
+            default_id = part.get("default")
+            if layouts is not None and isinstance(layouts.get(domain), dict):
+                for shape in layouts[domain].values():
+                    if not isinstance(shape, dict):
+                        continue
+                    s_parts = shape.get("parts")
+                    s_base = shape.get("base")
+                    if isinstance(s_parts, dict) and part_id in s_parts:
+                        chosen = s_parts[part_id].get(default_id)
+                        if isinstance(chosen, dict) and isinstance(s_base, dict):
+                            for bk, bv in chosen.items():
+                                s_base[bk] = bv
+                        del s_parts[part_id]
+                        layouts_changed = True
+            del parts[found_key]
+            if is_array:
+                domains[domain] = dict(enumerate(parts.values(), 1))
+
+    # Build splice replacements sorted from end to start so offsets stay valid
+    splices = []
+    ma, mb = m_spans["model"]
+    splices.append((m_offset + ma, m_offset + mb, encode(model["model"])))
+    if layouts_changed and layouts is not None and l_offset is not None:
+        # Find full expression span for local layouts = ...
+        rows = list(re.finditer(r"(?m)^[ \t]*local[ \t]+layouts\s*=\s*", owner))
+        if len(rows) != 1:
+            raise ValueError("无法定位唯一的 layouts 声明")
+        # Use l_spans to splice each domain if present, otherwise error cleanly
+        for dom in ("head", "body"):
+            if dom in l_spans:
+                la, lb = l_spans[dom]
+                splices.append((l_offset + la, l_offset + lb, encode(layouts[dom])))
+
+    updated = owner
+    for start, end, repl in sorted(splices, key=lambda x: x[0], reverse=True):
+        updated = updated[:start] + repl + updated[end:]
+
+    if len(updated.encode("utf8")) > 4 * 1024 * 1024 - 8:
+        raise ValueError("F4 差分改写后外观表超出大小限制")
+    # Round-trip sanity check
+    _parse_owner_decl(updated, "model")
+    if layouts_changed:
+        _parse_owner_decl(updated, "layouts")
+    return updated
+
+
 if __name__ == "__main__":
     try:
         request = json.load(sys.stdin.buffer)
@@ -1087,6 +1208,11 @@ if __name__ == "__main__":
             sys.path.insert(0, str(Path(__file__).resolve().parent))
             from ias_equipment_edit import process
             result = process(request, literal, encode)
+        elif "differenceOwner" in request:
+            if "changes" in request:
+                result = apply_difference_switches(request["differenceOwner"], request["changes"])
+            else:
+                result = list_difference_switches(request["differenceOwner"])
         elif "owner" in request:
             result = default_units(request["owner"], request.get("variants", False))
         elif "profiles" in request:
