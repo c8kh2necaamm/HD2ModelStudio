@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.3.34
+- 支持直接拖入与导入 `.rar` / `.7z` 压缩包（`ExternalArchiveStaging`）：引入 MIT 协议纯托管库 `SharpCompress` `0.50.12`，按文件指纹自动解压到 `data\temp\archive_extract\`（退出软件时统一清理）；已接入主窗口拖放、源模型文件选择器（`SourceModelFileFilter`）、预览、普通/IAS 导出及批量目录扫描，并保留原包名用于导出命名（暂不支持加密压缩包）。
+
 ## v0.3.33
 - 非 2 次幂贴图自动缩放为 2 次幂（`Bc7Encoder.EncodeToBc7`）：编码 BC7 前检查 DDS 头宽高（偏移 12 / 16），若非 2 次幂或 `< 4` 则向上取整到最近 2 次幂（`4 ~ 4096`）并通过 `texconv.exe -w <W> -h <H>` 一步完成缩放与编码，保持 0..1 UV 不偏移且零额外进程开销；已是 2 次幂的贴图保持原样。
 
