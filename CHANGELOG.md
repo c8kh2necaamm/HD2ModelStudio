@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.28
+- 根治多 PMX 压缩包导出普通 Mod 报错：`SourceRetargetPipeline.cs` 在 `SourceAssetArchive.IsEmbeddedCharacterPath(vpkPath)` 为真时改用 `SourceAssetArchive.OpenEmbeddedCharacter(vpkPath, modelStem)`，一次修复 `OrdinaryModExportService.cs` 与 `ModelImportSession.cs`。
+- 修复 `ModelImportSession.cs` 预览多 PMX 嵌入式压缩包时重复调用 `SourceMaterialSource.Open(sourcePaths)` 的问题：当 `archive is EmbeddedCharacterArchive` 时直接跳过。
+
 ## v0.3.27
 - 修复 `IasEditorWindow.cs` 中 `IasDifferenceSwitchEditor` 误传 `LoadedIasPhysicsPackage` 而非 `package.SourcePath` 导致的编译错误。
 - 修复普通 Mod 导出多 PMX 压缩包报错：在 `SourceMaterialSource.cs` 新增 `OpenEmbedded(string path, string? modelStem)`，`OrdinaryModExportService.cs` 读取嵌入式材质时传入 `effectiveStem`（使用最左栏选中的模型）。

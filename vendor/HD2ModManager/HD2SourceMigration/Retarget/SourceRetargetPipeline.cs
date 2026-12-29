@@ -32,7 +32,9 @@ public static class SourceRetargetPipeline
 	{
 		ArgumentNullException.ThrowIfNull(vpkPath);
 		var start = Stopwatch.GetTimestamp();
-		using var archive = SourceAssetArchive.Open(vpkPath);
+		using var archive = SourceAssetArchive.IsEmbeddedCharacterPath(vpkPath)
+			? SourceAssetArchive.OpenEmbeddedCharacter(vpkPath, modelStem)
+			: SourceAssetArchive.Open(vpkPath);
 		recordTiming?.Invoke("打开来源包", Stopwatch.GetElapsedTime(start));
 		return LoadSource(archive, vpkPath, modelStem, recordTiming);
 	}

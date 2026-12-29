@@ -547,21 +547,24 @@ public static class ModelImportSession
 			}
 		}
 
+		var embedded = archive as EmbeddedCharacterArchive;
 		SourceMaterialSource? materialSource = null;
-		try
+		if (embedded is null)
 		{
-			var opened = SourceMaterialSource.Open(sourcePaths);
-			materialSource = sourcePath.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase)
-				? opened.ScopedTo(sourcePath)
-				: opened;
-		}
-		catch
-		{
-			// 回退
+			try
+			{
+				var opened = SourceMaterialSource.Open(sourcePaths);
+				materialSource = sourcePath.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase)
+					? opened.ScopedTo(sourcePath)
+					: opened;
+			}
+			catch
+			{
+				// 回退
+			}
 		}
 
 		var includeReader = materialSource?.CreateIncludeReader();
-		var embedded = archive as EmbeddedCharacterArchive;
 
 		for (var i = 0; i < model.MaterialPaths.Count; i++)
 		{
