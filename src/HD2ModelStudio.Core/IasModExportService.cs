@@ -229,7 +229,7 @@ public sealed class IasModExportService
 			TexconvPath = texconv,
 			TextureEncodingDevice = string.IsNullOrWhiteSpace(options.TextureEncodingDevice) ? null : options.TextureEncodingDevice,
 			BoneHashPath = File.Exists(PortablePaths.BoneHashPath) ? PortablePaths.BoneHashPath : null,
-			MaterialVpkPaths = options.ExtraMaterialVpks ?? [],
+			MaterialVpkPaths = !Directory.Exists(effectiveSourcePath) && HD2SourceModel.SourceAssetArchive.IsEmbeddedCharacterPath(effectiveSourcePath) ? [] : (options.ExtraMaterialVpks ?? []),
 			BodyArchive = bodyArchive,
 			HelmetArchive = helmetArchive,
 			DisableEyeDilation = options.DisableEyeDilation,

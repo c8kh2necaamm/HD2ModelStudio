@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.32
+- 新增「附属材质 VPK」自动识别（`SourceMaterialAutoDetector`）：打开 `.vpk` / `.gma` 时自动扫描同目录纯材质包（跳过数字分卷）并仅关联命中模型缺失材质的包。
+- 支持多 VPK 拖放自动配对：一次拖入 1 个模型包 + 1 个或多个纯材质包时按包内内容区分（无视文件名与拖放顺序），自动打开模型包并填充「附属材质 VPK」，不再误进批量队列。
+- 嵌入式模型（PMX/GLB/FBX/VRM/Unity）防误传：选中时自动清空残留 VPK，`IasModExportService` 增加 `!isEmbedded` 保护，避免触发 `IasPackagingService` 报错。
+- 清理死代码与重复逻辑：删除未引用的 `IasDifferenceSwitchEditor.cs`、移除未引用的 `ListOwnerSwitchesAsync` 与 `list_difference_switches`，并新增 `JsonFileCache.cs` 统一缓存读写。
+
+## v0.3.31
+- 将底栏已导出记录区的勾选项文案由「保留各自底子」改为「保留原护甲/头盔」，与实际行为一致。
+
 ## v0.3.30
 - 优化「模型编辑」窗口打开速度：移除打开时多余的第二次 Python 进程调用（`ListOwnerSwitchesAsync`），改为纯 C# 直接从 `outfit.Appearances` 按 `(domain, partId)` 去重提取 F4 开关（仅保存且有改动时调用 Python 写回 `.patch_*`）。
 - 冷启动优化（Python 探测缓存）：`PortableRuntimeManager` 按 `python.exe` 路径、大小和修改时间缓存探测结果到 `data\cache\python_probe_cache.json`，冷启动未变更时直接秒读。

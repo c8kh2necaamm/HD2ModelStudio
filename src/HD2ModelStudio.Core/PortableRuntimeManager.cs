@@ -86,49 +86,27 @@ public sealed class PortableRuntimeManager
 		var exePath = IasPreviewPython.PrivateExe;
 		if (!refresh && !string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
 		{
-			try
+			var info = new FileInfo(exePath);
+			var cached = await JsonFileCache.ReadAsync<CachedPythonProbe>(PythonProbeCachePath, ct).ConfigureAwait(false);
+			if (cached is not null
+				&& string.Equals(cached.ExePath, info.FullName, StringComparison.OrdinalIgnoreCase)
+				&& cached.FileSize == info.Length
+				&& cached.LastWriteUtcTicks == info.LastWriteTimeUtc.Ticks
+				&& cached.AllowSystemFallback == allowSystemFallback
+				&& cached.Managed.Ready)
 			{
-				if (File.Exists(PythonProbeCachePath))
-				{
-					var info = new FileInfo(exePath);
-					var cached = System.Text.Json.JsonSerializer.Deserialize<CachedPythonProbe>(
-						await File.ReadAllTextAsync(PythonProbeCachePath, ct).ConfigureAwait(false));
-					if (cached is not null
-						&& string.Equals(cached.ExePath, info.FullName, StringComparison.OrdinalIgnoreCase)
-						&& cached.FileSize == info.Length
-						&& cached.LastWriteUtcTicks == info.LastWriteTimeUtc.Ticks
-						&& cached.AllowSystemFallback == allowSystemFallback
-						&& cached.Managed.Ready)
-					{
-						return new IasPythonStatus(cached.Managed, cached.SystemPython);
-					}
-				}
-			}
-			catch
-			{
-				// Fall back to live probe
+				return new IasPythonStatus(cached.Managed, cached.SystemPython);
 			}
 		}
 
 		var live = await IasPreviewPython.DetectAsync(refresh, ct).ConfigureAwait(false);
-		try
+		if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath) && live.Managed.Ready)
 		{
-			if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath) && live.Managed.Ready)
-			{
-				var info = new FileInfo(exePath);
-				var record = new CachedPythonProbe(
-					info.FullName, info.Length, info.LastWriteTimeUtc.Ticks,
-					allowSystemFallback, live.Managed, live.SystemPython);
-				Directory.CreateDirectory(PortablePaths.CacheRoot);
-				await File.WriteAllTextAsync(
-					PythonProbeCachePath,
-					System.Text.Json.JsonSerializer.Serialize(record),
-					ct).ConfigureAwait(false);
-			}
-		}
-		catch
-		{
-			// Ignore cache write errors
+			var info = new FileInfo(exePath);
+			var record = new CachedPythonProbe(
+				info.FullName, info.Length, info.LastWriteTimeUtc.Ticks,
+				allowSystemFallback, live.Managed, live.SystemPython);
+			await JsonFileCache.WriteAsync(PythonProbeCachePath, record, ct).ConfigureAwait(false);
 		}
 		return live;
 	}

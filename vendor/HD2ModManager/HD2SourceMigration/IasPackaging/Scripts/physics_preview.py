@@ -1090,32 +1090,6 @@ def _parse_owner_decl(owner, key, optional=False):
     return data, spans, offset
 
 
-def list_difference_switches(owner):
-    """Read F4 free_parts switches directly from the compiled patch owner Lua table."""
-    model, _, _ = _parse_owner_decl(owner, "model")
-    domains = model.get("model", {}).get("domains", {})
-    results = []
-    for domain in ("head", "body"):
-        parts = domains.get(domain)
-        if not isinstance(parts, dict):
-            continue
-        for part in parts.values():
-            if not isinstance(part, dict):
-                continue
-            part_id = part.get("id")
-            if not isinstance(part_id, str) or not part_id:
-                continue
-            label = part.get("label") or part_id
-            results.append({
-                "Domain": domain,
-                "PartId": part_id,
-                "IsHelmet": domain == "head",
-                "OriginalName": label,
-                "DisplayName": label,
-                "Keep": True,
-            })
-    return results
-
 
 def apply_difference_switches(owner, changes):
     """Rename or remove F4 switches inside the patch owner Lua table without touching unrelated code."""
@@ -1209,10 +1183,7 @@ if __name__ == "__main__":
             from ias_equipment_edit import process
             result = process(request, literal, encode)
         elif "differenceOwner" in request:
-            if "changes" in request:
-                result = apply_difference_switches(request["differenceOwner"], request["changes"])
-            else:
-                result = list_difference_switches(request["differenceOwner"])
+            result = apply_difference_switches(request["differenceOwner"], request.get("changes", []))
         elif "owner" in request:
             result = default_units(request["owner"], request.get("variants", False))
         elif "profiles" in request:

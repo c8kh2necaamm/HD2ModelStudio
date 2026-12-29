@@ -349,7 +349,7 @@
                                     <Button Content="{Binding ToggleSelectAllButtonText}" Padding="8,2" FontSize="11" Margin="0,0,6,0"
                                             Style="{StaticResource StudioButton}" Click="OnToggleSelectAllSessionExportsClick"
                                             IsEnabled="{Binding HasSessionExports}" />
-                                    <CheckBox Content="保留各自底子" IsChecked="{Binding RebuildKeepOriginalBases}"
+                                    <CheckBox Content="保留原护甲/头盔" IsChecked="{Binding RebuildKeepOriginalBases}"
                                               VerticalAlignment="Center" FontSize="11" Margin="0,0,6,0"
                                               ToolTip="勾选后重建时保留每个 Mod 原先使用的底子护甲/头盔配对；取消则统一改用当前右侧选中的底子。" />
                                     <Button Content="{Binding RebuildSelectedButtonText}" Padding="9,2" FontSize="11" Margin="0,0,6,0"

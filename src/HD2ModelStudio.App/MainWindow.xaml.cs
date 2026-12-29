@@ -183,7 +183,7 @@ public partial class MainWindow : Window
 
 	// ===== 源模型选择 =====
 
-	private async Task SelectSourceModelAsync(string sourcePath)
+	private async Task SelectSourceModelAsync(string sourcePath, IReadOnlyList<string>? explicitMaterialVpks = null)
 	{
 		if (!ModelImportSession.IsSupportedInput(sourcePath))
 		{
@@ -195,12 +195,14 @@ public partial class MainWindow : Window
 		try
 		{
 			var fullPath = Path.GetFullPath(sourcePath);
-			var (format, stems, displayName) = await Task.Run(() =>
+			var isEmbedded = !Directory.Exists(fullPath) && SourceAssetArchive.IsEmbeddedCharacterPath(fullPath);
+			var (format, stems, displayName, autoMaterials) = await Task.Run(() =>
 			{
 				var fmt = Directory.Exists(fullPath) ? "GMod" : SourceAssetArchive.DescribeSourceFormat(fullPath);
 				var list = ModelImportSession.EnumerateAvailableModels(fullPath);
 				var name = OrdinaryModExportService.GetOriginalSourceName(fullPath);
-				return (fmt, list, name);
+				var mats = isEmbedded ? Array.Empty<string>() : (explicitMaterialVpks is { Count: > 0 } ? explicitMaterialVpks.ToArray() : SourceMaterialAutoDetector.DetectCompanionMaterialVpks(fullPath).ToArray());
+				return (fmt, list, name, mats);
 			});
 
 			vm.CurrentSourcePath = fullPath;
@@ -213,6 +215,23 @@ public partial class MainWindow : Window
 			foreach (var stem in stems)
 				vm.AvailableModelStems.Add(stem);
 			vm.SelectedModelStem = stems.FirstOrDefault();
+
+			if (isEmbedded)
+			{
+				if (vm.ExtraMaterialVpks.Count > 0)
+				{
+					vm.ExtraMaterialVpks.Clear();
+					vm.AppendLog("当前模型自带贴图，已自动清空残留的附属材质 VPK。");
+				}
+			}
+			else
+			{
+				vm.ExtraMaterialVpks.Clear();
+				foreach (var mat in autoMaterials)
+					vm.ExtraMaterialVpks.Add(mat);
+				if (autoMaterials.Length > 0)
+					vm.AppendLog($"已自动识别并关联 {autoMaterials.Length} 个附属材质包。");
+			}
 
 			vm.AppendLog($"已加载源模型：{displayName} [{format}]");
 
@@ -2197,6 +2216,21 @@ public partial class MainWindow : Window
 		}
 		else
 		{
+			if (paths.All(SourceMaterialAutoDetector.IsVpkOrGma))
+			{
+				var classified = await Task.Run(() =>
+					paths.Select(p => (Path: Path.GetFullPath(p), Kind: SourceMaterialAutoDetector.ClassifyVpkOrGma(p))).ToArray());
+				var models = classified.Where(x => x.Kind == SourceArchiveKind.Model).Select(x => x.Path).ToArray();
+				var materials = classified.Where(x => x.Kind == SourceArchiveKind.MaterialOnly).Select(x => x.Path).ToArray();
+				if (models.Length == 1 && materials.Length >= 1 && models.Length + materials.Length == classified.Length)
+				{
+					LeftPanelTabs.SelectedIndex = 0;
+					vm.AppendLog($"已按包内内容配对：模型 {Path.GetFileName(models[0])} + {materials.Length} 个附属材质包。");
+					await SelectSourceModelAsync(models[0], materials);
+					return;
+				}
+			}
+
 			var added = AddPathsToBatchQueue(paths);
 			LeftPanelTabs.SelectedIndex = 1;
 			vm.AppendLog($"已扫描并添加 {added} 项到批量队列。");

@@ -18,15 +18,6 @@ public sealed record IasOwnerSwitchEntry(
 
 public sealed partial class IasStandardConverter
 {
-	public static async Task<IReadOnlyList<IasOwnerSwitchEntry>> ListOwnerSwitchesAsync(
-		IasPreviewPart outfit, CancellationToken ct)
-	{
-		if (outfit.Owner is not { } owner)
-			return [];
-		return await RunPhysicsWorkerAsync<IasOwnerSwitchEntry[]>(
-			new { differenceOwner = owner.Text }, ct).ConfigureAwait(false);
-	}
-
 	private static async Task WriteOwnerSwitchesAsync(
 		IasPreviewPart outfit,
 		IReadOnlyList<IasOwnerSwitchEntry> changes,

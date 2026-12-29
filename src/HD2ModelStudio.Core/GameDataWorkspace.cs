@@ -603,44 +603,27 @@ public sealed class GameDataWorkspace
 	private async Task<IReadOnlyDictionary<uint, string>> ReadLocalizationStringsCachedAsync(string binPath, bool preferChinese, CancellationToken ct)
 	{
 		var cacheFile = Path.Combine(PortablePaths.CacheRoot, preferChinese ? "strings_zh_cache.json" : "strings_en_cache.json");
-		FileInfo? binInfo = null;
-		try
+		FileInfo? binInfo = File.Exists(binPath) ? new FileInfo(binPath) : null;
+		if (binInfo is not null)
 		{
-			binInfo = new FileInfo(binPath);
-			if (File.Exists(cacheFile))
+			var cached = await JsonFileCache.ReadAsync<CachedLocalizationStrings>(cacheFile, ct).ConfigureAwait(false);
+			if (cached is not null
+				&& string.Equals(cached.BinPath, binInfo.FullName, StringComparison.OrdinalIgnoreCase)
+				&& cached.BinSize == binInfo.Length
+				&& cached.BinLastWriteUtcTicks == binInfo.LastWriteTimeUtc.Ticks
+				&& cached.PreferChinese == preferChinese
+				&& cached.Entries is { Count: > 0 })
 			{
-				var cached = System.Text.Json.JsonSerializer.Deserialize<CachedLocalizationStrings>(
-					await File.ReadAllTextAsync(cacheFile, ct).ConfigureAwait(false));
-				if (cached is not null
-					&& string.Equals(cached.BinPath, binInfo.FullName, StringComparison.OrdinalIgnoreCase)
-					&& cached.BinSize == binInfo.Length
-					&& cached.BinLastWriteUtcTicks == binInfo.LastWriteTimeUtc.Ticks
-					&& cached.PreferChinese == preferChinese
-					&& cached.Entries is { Count: > 0 })
-				{
-					return cached.Entries;
-				}
+				return cached.Entries;
 			}
-		}
-		catch
-		{
-			// Fall back to live read
 		}
 
 		var fresh = await ReadLocalizationStringsAsync(preferChinese, ct).ConfigureAwait(false);
-		try
+		if (binInfo is not null && fresh.Count > 0)
 		{
-			if (binInfo is not null && fresh.Count > 0)
-			{
-				Directory.CreateDirectory(PortablePaths.CacheRoot);
-				var dict = fresh as Dictionary<uint, string> ?? fresh.ToDictionary(kv => kv.Key, kv => kv.Value);
-				var record = new CachedLocalizationStrings(binInfo.FullName, binInfo.Length, binInfo.LastWriteTimeUtc.Ticks, preferChinese, dict);
-				await File.WriteAllTextAsync(cacheFile, System.Text.Json.JsonSerializer.Serialize(record), ct).ConfigureAwait(false);
-			}
-		}
-		catch
-		{
-			// Ignore cache write errors
+			var dict = fresh as Dictionary<uint, string> ?? fresh.ToDictionary(kv => kv.Key, kv => kv.Value);
+			var record = new CachedLocalizationStrings(binInfo.FullName, binInfo.Length, binInfo.LastWriteTimeUtc.Ticks, preferChinese, dict);
+			await JsonFileCache.WriteAsync(cacheFile, record, ct).ConfigureAwait(false);
 		}
 		return fresh;
 	}
