@@ -1914,7 +1914,7 @@ public partial class MainWindow : Window
 		return false;
 	}
 
-	private const string SourceModelFileFilter = "源模型|*.vpk;*.gma;*.glb;*.fbx;*.vrm;*.unitypackage;*.pmx;*.zip|所有文件|*.*";
+	private const string SourceModelFileFilter = "源模型|*.vpk;*.gma;*.glb;*.fbx;*.vrm;*.unitypackage;*.pmx;*.zip;*.rar;*.7z|所有文件|*.*";
 	private const string DefaultPreviewHint = "IAS 物理预览 · 请点击左上角「打开 IAS 包...」或导出后点击下方记录";
 
 	private void ShowPreviewUnsupported(string message)

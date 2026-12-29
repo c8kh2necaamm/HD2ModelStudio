@@ -144,7 +144,7 @@ public sealed class BatchExportService
 
 		foreach (var file in Directory.EnumerateFiles(directory, "*.*", SearchOption.AllDirectories))
 		{
-			if (SourceAssetArchive.IsSupportedPath(file))
+			if (SourceAssetArchive.IsSupportedPath(file) || ExternalArchiveStaging.IsExternalArchive(file))
 				found.Add(Path.GetFullPath(file));
 		}
 

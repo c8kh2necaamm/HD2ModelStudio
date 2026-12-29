@@ -49,6 +49,8 @@ public static class PmxLooseSourceStaging
 			return sourcePath;
 
 		var fullPath = Path.GetFullPath(sourcePath);
+		if (ExternalArchiveStaging.IsExternalArchive(fullPath))
+			fullPath = ExternalArchiveStaging.EnsureExtractedDirectory(fullPath);
 		if (IsLoosePmxFile(fullPath))
 		{
 			var root = Path.GetDirectoryName(fullPath)!;

@@ -14,4 +14,8 @@
     <ProjectReference Include="..\..\vendor\HD2ModManager\Decryptor\Decryptor.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+  </ItemGroup>
+
 </Project>

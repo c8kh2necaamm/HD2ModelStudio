@@ -138,11 +138,14 @@ public static class ModelImportSession
 			return false;
 		if (Directory.Exists(path))
 			return SourceAssetArchive.GetGmodPlayerModels(path).Count > 0 || PmxLooseSourceStaging.DirectoryContainsLoosePmx(path);
-		return File.Exists(path) && (SourceAssetArchive.IsSupportedPath(path) || PmxLooseSourceStaging.IsLoosePmxFile(path));
+		return File.Exists(path) && (SourceAssetArchive.IsSupportedPath(path) || PmxLooseSourceStaging.IsLoosePmxFile(path) || ExternalArchiveStaging.IsExternalArchive(path));
 	}
 
 	public static IReadOnlyList<string> EnumerateAvailableModels(string sourcePath)
 	{
+		if (ExternalArchiveStaging.IsExternalArchive(sourcePath))
+			sourcePath = ExternalArchiveStaging.EnsureExtractedDirectory(sourcePath);
+
 		if (PmxLooseSourceStaging.IsLoosePmxFile(sourcePath))
 			return [Path.GetFileName(sourcePath)];
 
@@ -195,9 +198,11 @@ public static class ModelImportSession
 		if (string.IsNullOrWhiteSpace(sourcePath))
 			return requestedStem;
 
-		var resolvedPath = sourcePath;
-		if (PmxLooseSourceStaging.IsLoosePmxFile(sourcePath) || (Directory.Exists(sourcePath) && PmxLooseSourceStaging.DirectoryContainsLoosePmx(sourcePath)))
-			resolvedPath = PmxLooseSourceStaging.EnsureStagedZip(sourcePath);
+		var resolvedPath = ExternalArchiveStaging.IsExternalArchive(sourcePath)
+			? ExternalArchiveStaging.EnsureExtractedDirectory(sourcePath)
+			: sourcePath;
+		if (PmxLooseSourceStaging.IsLoosePmxFile(resolvedPath) || (Directory.Exists(resolvedPath) && PmxLooseSourceStaging.DirectoryContainsLoosePmx(resolvedPath)))
+			resolvedPath = PmxLooseSourceStaging.EnsureStagedZip(resolvedPath);
 
 		if (Directory.Exists(resolvedPath) || !resolvedPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
 			return requestedStem;
