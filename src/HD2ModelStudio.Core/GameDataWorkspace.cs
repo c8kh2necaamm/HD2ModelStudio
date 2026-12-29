@@ -145,7 +145,7 @@ public sealed class GameDataWorkspace
 		var decoded = Decryptor.CreateWithEmbeddedKeys().DecodeData(encrypted);
 #pragma warning restore CS0618
 
-		var names = await ReadLocalizationStringsAsync(preferChinese, ct).ConfigureAwait(false);
+		var names = await ReadLocalizationStringsCachedAsync(binPath, preferChinese, ct).ConfigureAwait(false);
 		var catalog = CustomizationArmorSetsReader.Read(decoded, names);
 		Catalog = catalog;
 
@@ -592,6 +592,58 @@ public sealed class GameDataWorkspace
 		3 => 2, // Any (通用)
 		_ => 3,
 	};
+
+	private sealed record CachedLocalizationStrings(
+		string BinPath,
+		long BinSize,
+		long BinLastWriteUtcTicks,
+		bool PreferChinese,
+		Dictionary<uint, string> Entries);
+
+	private async Task<IReadOnlyDictionary<uint, string>> ReadLocalizationStringsCachedAsync(string binPath, bool preferChinese, CancellationToken ct)
+	{
+		var cacheFile = Path.Combine(PortablePaths.CacheRoot, preferChinese ? "strings_zh_cache.json" : "strings_en_cache.json");
+		FileInfo? binInfo = null;
+		try
+		{
+			binInfo = new FileInfo(binPath);
+			if (File.Exists(cacheFile))
+			{
+				var cached = System.Text.Json.JsonSerializer.Deserialize<CachedLocalizationStrings>(
+					await File.ReadAllTextAsync(cacheFile, ct).ConfigureAwait(false));
+				if (cached is not null
+					&& string.Equals(cached.BinPath, binInfo.FullName, StringComparison.OrdinalIgnoreCase)
+					&& cached.BinSize == binInfo.Length
+					&& cached.BinLastWriteUtcTicks == binInfo.LastWriteTimeUtc.Ticks
+					&& cached.PreferChinese == preferChinese
+					&& cached.Entries is { Count: > 0 })
+				{
+					return cached.Entries;
+				}
+			}
+		}
+		catch
+		{
+			// Fall back to live read
+		}
+
+		var fresh = await ReadLocalizationStringsAsync(preferChinese, ct).ConfigureAwait(false);
+		try
+		{
+			if (binInfo is not null && fresh.Count > 0)
+			{
+				Directory.CreateDirectory(PortablePaths.CacheRoot);
+				var dict = fresh as Dictionary<uint, string> ?? fresh.ToDictionary(kv => kv.Key, kv => kv.Value);
+				var record = new CachedLocalizationStrings(binInfo.FullName, binInfo.Length, binInfo.LastWriteTimeUtc.Ticks, preferChinese, dict);
+				await File.WriteAllTextAsync(cacheFile, System.Text.Json.JsonSerializer.Serialize(record), ct).ConfigureAwait(false);
+			}
+		}
+		catch
+		{
+			// Ignore cache write errors
+		}
+		return fresh;
+	}
 
 	private async Task<IReadOnlyDictionary<uint, string>> ReadLocalizationStringsAsync(bool preferChinese, CancellationToken ct)
 	{

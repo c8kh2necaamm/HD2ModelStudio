@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.30
+- 优化「模型编辑」窗口打开速度：移除打开时多余的第二次 Python 进程调用（`ListOwnerSwitchesAsync`），改为纯 C# 直接从 `outfit.Appearances` 按 `(domain, partId)` 去重提取 F4 开关（仅保存且有改动时调用 Python 写回 `.patch_*`）。
+- 冷启动优化（Python 探测缓存）：`PortableRuntimeManager` 按 `python.exe` 路径、大小和修改时间缓存探测结果到 `data\cache\python_probe_cache.json`，冷启动未变更时直接秒读。
+- 冷启动优化（护甲表本地化缓存）：`GameDataWorkspace` 按 `generated_customization_armor_sets.dl_bin` 指纹缓存本地化字符串表到 `data\cache\strings_*_cache.json`，跳过重复逐条读取游戏存档。
+
 ## v0.3.29
 - 「F4 差分管理」改为直接读写 `.patch_*` 包体内的 `owner` Lua 清单（`IasOwnerSwitchEditor` + `physics_preview.py`）：不再依赖成品包中不存在的 `*.difference.ini`，与上方「F4 外观切换」下拉框同源。
 - 支持对已导出及第三方 IAS 2.0 压缩包直接重命名或隐藏 F4 开关（隐藏时保留默认外观路由），通过 `PatchArchiveWriter` 写回 `.patch_*` 并执行字节级回读校验。

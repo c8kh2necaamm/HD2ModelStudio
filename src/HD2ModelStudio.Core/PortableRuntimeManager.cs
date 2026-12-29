@@ -71,12 +71,74 @@ public sealed class PortableRuntimeManager
 		return null;
 	}
 
+	private sealed record CachedPythonProbe(
+		string ExePath,
+		long FileSize,
+		long LastWriteUtcTicks,
+		bool AllowSystemFallback,
+		IasPythonProbe Managed,
+		IasPythonProbe SystemPython);
+
+	private static string PythonProbeCachePath => Path.Combine(PortablePaths.CacheRoot, "python_probe_cache.json");
+
+	private static async Task<IasPythonStatus> DetectPythonWithCacheAsync(bool refresh, bool allowSystemFallback, CancellationToken ct)
+	{
+		var exePath = IasPreviewPython.PrivateExe;
+		if (!refresh && !string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
+		{
+			try
+			{
+				if (File.Exists(PythonProbeCachePath))
+				{
+					var info = new FileInfo(exePath);
+					var cached = System.Text.Json.JsonSerializer.Deserialize<CachedPythonProbe>(
+						await File.ReadAllTextAsync(PythonProbeCachePath, ct).ConfigureAwait(false));
+					if (cached is not null
+						&& string.Equals(cached.ExePath, info.FullName, StringComparison.OrdinalIgnoreCase)
+						&& cached.FileSize == info.Length
+						&& cached.LastWriteUtcTicks == info.LastWriteTimeUtc.Ticks
+						&& cached.AllowSystemFallback == allowSystemFallback
+						&& cached.Managed.Ready)
+					{
+						return new IasPythonStatus(cached.Managed, cached.SystemPython);
+					}
+				}
+			}
+			catch
+			{
+				// Fall back to live probe
+			}
+		}
+
+		var live = await IasPreviewPython.DetectAsync(refresh, ct).ConfigureAwait(false);
+		try
+		{
+			if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath) && live.Managed.Ready)
+			{
+				var info = new FileInfo(exePath);
+				var record = new CachedPythonProbe(
+					info.FullName, info.Length, info.LastWriteTimeUtc.Ticks,
+					allowSystemFallback, live.Managed, live.SystemPython);
+				Directory.CreateDirectory(PortablePaths.CacheRoot);
+				await File.WriteAllTextAsync(
+					PythonProbeCachePath,
+					System.Text.Json.JsonSerializer.Serialize(record),
+					ct).ConfigureAwait(false);
+			}
+		}
+		catch
+		{
+			// Ignore cache write errors
+		}
+		return live;
+	}
+
 	public async Task<PortableRuntimeStatus> ProbeAsync(StudioSettings settings, bool refresh = true, CancellationToken ct = default)
 	{
 		IasPreviewPython.CustomRoot = PortablePaths.PythonRoot;
 		IasPreviewPython.AllowSystemFallback = settings.AllowSystemPythonFallback;
 
-		var pyStatus = await IasPreviewPython.DetectAsync(refresh, ct).ConfigureAwait(false);
+		var pyStatus = await DetectPythonWithCacheAsync(refresh, settings.AllowSystemPythonFallback, ct).ConfigureAwait(false);
 
 		var genDir = string.IsNullOrWhiteSpace(settings.CustomGeneratorDirectory)
 			? PortablePaths.IasGeneratorRoot

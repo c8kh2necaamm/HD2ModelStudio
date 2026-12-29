@@ -41,6 +41,39 @@ internal sealed partial class IasEditorWindow : Window
     private Point? leftDownPos;
     private bool pending;
     private IasModelEdit previewed = new(0,0,0,[]);
+    private static IReadOnlyList<IasOwnerSwitchEntry> ExtractOwnerSwitchesFromAppearances(IReadOnlyList<IasAppearance> appearances)
+    {
+        var seen = new HashSet<(string Domain, string PartId)>();
+        var list = new List<IasOwnerSwitchEntry>();
+        foreach (var item in appearances)
+        {
+            if (string.IsNullOrWhiteSpace(item.Family) || string.Equals(item.Family, "base", StringComparison.Ordinal))
+                continue;
+            try
+            {
+                var cols = System.Text.Json.JsonSerializer.Deserialize<string[]>(item.Family);
+                if (cols is not { Length: >= 2 })
+                    continue;
+                var domain = cols[0];
+                var partId = cols[1];
+                if (domain is not ("head" or "body") || string.IsNullOrWhiteSpace(partId))
+                    continue;
+                if (!seen.Add((domain, partId)))
+                    continue;
+                var sep = item.Label.IndexOf(" · ", StringComparison.Ordinal);
+                var partLabel = sep > 0 ? item.Label[..sep].Trim() : item.Label.Trim();
+                if (string.IsNullOrWhiteSpace(partLabel))
+                    partLabel = partId;
+                list.Add(new IasOwnerSwitchEntry(domain, partId, domain == "head", partLabel, partLabel, Keep: true));
+            }
+            catch
+            {
+                // Ignore malformed family entries
+            }
+        }
+        return list;
+    }
+
     public string? LastSavedPath { get; private set; }
 
     private static Slider ControlSlider() => new() { Minimum = -1, Maximum = 1, Value = 0, Margin = new Thickness(0,5,0,14) };
@@ -661,7 +694,7 @@ internal sealed partial class IasEditorWindow : Window
                 };
                 appearance.ItemsSource = outfit.Appearances;
                 appearance.SelectedIndex = 0;
-                PopulateF4Switches(await IasStandardConverter.ListOwnerSwitchesAsync(outfit, token));
+                PopulateF4Switches(ExtractOwnerSwitchesFromAppearances(outfit.Appearances));
                 apply.IsEnabled = copy.IsEnabled = true;
                 sockets.IsEnabled = !string.IsNullOrWhiteSpace(gameDataDirectory);
                 Schedule();
