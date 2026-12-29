@@ -87,6 +87,113 @@ internal sealed partial class IasEditorWindow : Window
         top.Children.Add(status);
         var appearance = new ComboBox { ToolTip = "切换预览不会更改游戏中的 F4 默认选择", Margin = new Thickness(0,6,0,6), DisplayMemberPath = "Label" };
         top.Children.Add(IasChoiceSearch.Wrap(appearance, "搜索外观"));
+        var f4Panel = new StackPanel { Margin = new Thickness(0,4,0,2) };
+        var f4Section = new Expander
+        {
+            Header = "F4 差分管理",
+            Content = f4Panel,
+            IsExpanded = false,
+            Margin = new Thickness(0,2,0,8),
+            ToolTip = "按实际 F4 开关去重显示（改动同时生效于健壮/纤细两个体型），随保存写回 *.difference.ini。"
+        };
+        top.Children.Add(f4Section);
+        var f4Entries = new List<(IasDifferenceSwitchEntry Original, CheckBox KeepBox, TextBox NameBox)>();
+        IReadOnlyList<IasDifferenceSwitchEntry> BuildSwitchEdits() => f4Entries
+            .Select(row => row.Original with
+            {
+                Keep = row.KeepBox.IsChecked == true,
+                DisplayName = string.IsNullOrWhiteSpace(row.NameBox.Text) ? row.Original.OriginalName : row.NameBox.Text.Trim()
+            })
+            .ToArray();
+        bool HasSwitchChanges() => f4Entries.Count > 0 && BuildSwitchEdits().Any(e => e.HasChanges);
+        void PopulateF4Switches(IReadOnlyList<IasDifferenceSwitchEntry> loadedSwitches)
+        {
+            f4Entries.Clear();
+            f4Panel.Children.Clear();
+            if (loadedSwitches.Count == 0)
+            {
+                f4Section.Header = "F4 差分管理（未检测到）";
+                f4Section.IsEnabled = false;
+                return;
+            }
+            f4Section.IsEnabled = true;
+            f4Section.Header = $"F4 差分管理（{loadedSwitches.Count} 项）";
+            f4Panel.Children.Add(new TextBlock
+            {
+                Text = "改动同时生效于两个体型；仅修改 *.difference.ini。",
+                FontSize = 11,
+                Foreground = Brushes.LightSlateGray,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0,0,0,6)
+            });
+            foreach (var sw in loadedSwitches)
+            {
+                var row = new Grid { Margin = new Thickness(0,0,0,5) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var keepBox = new CheckBox
+                {
+                    IsChecked = true,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0,0,5,0),
+                    ToolTip = "取消勾选后保存时会剔除此 F4 开关"
+                };
+                Grid.SetColumn(keepBox, 0);
+                row.Children.Add(keepBox);
+
+                var badge = new Border
+                {
+                    Background = new SolidColorBrush(sw.IsHelmet ? Color.FromRgb(64, 54, 86) : Color.FromRgb(44, 62, 84)),
+                    CornerRadius = new CornerRadius(3),
+                    Padding = new Thickness(5,1,5,1),
+                    Margin = new Thickness(0,0,5,0),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Child = new TextBlock { Text = sw.IsHelmet ? "头盔" : "护甲", FontSize = 10.5, Foreground = Brushes.WhiteSmoke }
+                };
+                Grid.SetColumn(badge, 1);
+                row.Children.Add(badge);
+
+                var nameBox = new TextBox
+                {
+                    Text = sw.DisplayName,
+                    FontSize = 11.5,
+                    Padding = new Thickness(4,2,4,2),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0,0,4,0),
+                    ToolTip = $"原名：{sw.OriginalName}"
+                };
+                keepBox.Checked += (_, _) => nameBox.IsEnabled = true;
+                keepBox.Unchecked += (_, _) => nameBox.IsEnabled = false;
+                Grid.SetColumn(nameBox, 2);
+                row.Children.Add(nameBox);
+
+                var previewBtn = new Button
+                {
+                    Content = "预览",
+                    FontSize = 11,
+                    Padding = new Thickness(6,2,6,2),
+                    VerticalAlignment = VerticalAlignment.Center,
+                    ToolTip = "在左侧 3D 视口切换预览该开关"
+                };
+                previewBtn.Click += (_, _) =>
+                {
+                    if (appearance.ItemsSource is not IEnumerable<IasAppearance> items) return;
+                    var match = items.FirstOrDefault(a =>
+                        a.Label.Contains(sw.OriginalName, StringComparison.OrdinalIgnoreCase)
+                        || a.Label.Contains(nameBox.Text.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (match is not null)
+                        appearance.SelectedItem = match;
+                };
+                Grid.SetColumn(previewBtn, 3);
+                row.Children.Add(previewBtn);
+
+                f4Panel.Children.Add(row);
+                f4Entries.Add((sw, keepBox, nameBox));
+            }
+        }
         var sockets = new Button { Content="装备挂点…", IsEnabled=false, Margin=new Thickness(0,2,0,8), Padding=new Thickness(6) };
         top.Children.Add(sockets);
         var showColor = new CheckBox { Content="显示底色贴图", IsChecked=true, IsEnabled=false };
@@ -422,7 +529,7 @@ internal sealed partial class IasEditorWindow : Window
         Closing += (_, e) =>
         {
             if (saving) { e.Cancel = true; return; }
-            if (!savedAndClosing && selected != null && BuildCurrentEdit().HasChanges)
+            if (!savedAndClosing && selected != null && (BuildCurrentEdit().HasChanges || HasSwitchChanges()))
             {
                 if (MessageBox.Show(this, "有尚未保存的模型/挂点修改，确定放弃修改并关闭吗？", "未保存的修改",
                     MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
@@ -451,7 +558,9 @@ internal sealed partial class IasEditorWindow : Window
         {
             if (selected is null || saving) return;
             var edit = revert ? new IasModelEdit(0, 0, 0, []) : BuildCurrentEdit();
-            if (!revert && !edit.HasChanges) { status.Text = "请先调整滑块、挂点或隐藏分区。"; return; }
+            var switchEdits = revert ? [] : BuildSwitchEdits();
+            var hasSwitchChanges = !revert && switchEdits.Any(e => e.HasChanges);
+            if (!revert && !edit.HasChanges && !hasSwitchChanges) { status.Text = "请先调整滑块、挂点、隐藏分区或 F4 差分。"; return; }
             if (revert && MessageBox.Show(this, "恢复首次编辑前的原版 ZIP？本次调整将丢弃。", "恢复原版",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
             saving = true;
@@ -462,9 +571,22 @@ internal sealed partial class IasEditorWindow : Window
                 status.Text = revert
                     ? "正在恢复编辑前的原版包…"
                     : (edit.Tone != null ? "正在重新调色、写回并打包 Mod，请稍候…" : "正在写回修改并重新打包 Mod，请稍候…");
-                string savedPath = revert
-                    ? await previewService.RestoreOriginalAsync(package, lifetime.Token)
-                    : await previewService.SaveModelEditsAsync(package, selected, edit, saveAsZipPath, lifetime.Token);
+                string savedPath;
+                if (revert)
+                {
+                    savedPath = await previewService.RestoreOriginalAsync(package, lifetime.Token);
+                }
+                else if (edit.HasChanges)
+                {
+                    savedPath = await previewService.SaveModelEditsAsync(package, selected, edit, saveAsZipPath, lifetime.Token);
+                    if (hasSwitchChanges)
+                        await Task.Run(() => IasDifferenceSwitchEditor.ApplyEditsToZip(savedPath, savedPath, switchEdits), lifetime.Token);
+                }
+                else
+                {
+                    savedPath = string.IsNullOrWhiteSpace(saveAsZipPath) ? package : saveAsZipPath;
+                    await Task.Run(() => IasDifferenceSwitchEditor.ApplyEditsToZip(package, savedPath, switchEdits), lifetime.Token);
+                }
                 LastSavedPath = savedPath;
                 done = true;
                 var summary = revert
@@ -480,6 +602,12 @@ internal sealed partial class IasEditorWindow : Window
                         summary += $"\n更新 {edit.Sockets.Count} 处装备挂点";
                     if (edit.Sculpt is { Strength: not 0 } field)
                         summary += $"\n局部塑形 {field.Strength:P0} · 半径 {field.Radius * 100:F1} cm";
+                    if (hasSwitchChanges)
+                    {
+                        var renamed = switchEdits.Count(e => e.Keep && !string.Equals(e.OriginalName, e.DisplayName, StringComparison.Ordinal));
+                        var removed = switchEdits.Count(e => !e.Keep);
+                        summary += $"\nF4 差分：重命名 {renamed} 项 · 剔除 {removed} 项";
+                    }
                 }
                 MessageBox.Show(this, summary, "模型编辑", MessageBoxButton.OK, MessageBoxImage.Information);
                 status.Text = summary;
@@ -539,6 +667,7 @@ internal sealed partial class IasEditorWindow : Window
                 };
                 appearance.ItemsSource = outfit.Appearances;
                 appearance.SelectedIndex = 0;
+                PopulateF4Switches(IasDifferenceSwitchEditor.ReadSwitchesFromZip(package));
                 apply.IsEnabled = copy.IsEnabled = true;
                 sockets.IsEnabled = !string.IsNullOrWhiteSpace(gameDataDirectory);
                 Schedule();

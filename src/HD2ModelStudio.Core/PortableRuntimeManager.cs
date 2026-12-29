@@ -363,7 +363,9 @@ public sealed class PortableRuntimeManager
 	private static HttpClient CreateHttpClient()
 	{
 		var client = new HttpClient { Timeout = TimeSpan.FromMinutes(6) };
-		client.DefaultRequestHeaders.UserAgent.ParseAdd("HD2ModelStudio/0.3.23");
+		var ver = typeof(PortableRuntimeManager).Assembly.GetName().Version;
+		var verText = ver is null ? "0.0.0" : $"{ver.Major}.{ver.Minor}.{ver.Build}";
+		client.DefaultRequestHeaders.UserAgent.ParseAdd($"HD2ModelStudio/{verText}");
 		return client;
 	}
 

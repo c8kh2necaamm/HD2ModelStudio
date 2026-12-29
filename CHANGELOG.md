@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.26
+- 系统窗口标题栏去掉版本号，固定显示 `HD2 Model Studio`。
+- 顶栏灰色版本号改为自动读取程序集版本（移除 `MainWindow.xaml` 硬编码的 `v0.3.23`）。
+- `PortableRuntimeManager.cs` 的 HTTP `User-Agent` 改为自动读取程序集版本（移除硬编码 `0.3.23`）。
+- 「模型编辑」窗口（`IasEditorWindow`）新增可折叠「F4 差分管理」卡片（`IasDifferenceSwitchEditor`）：按实际 `*.difference.ini` 开关去重显示（不重复列 `形态 1`，改动同步生效两个体型），标注所属槽位（`护甲` / `头盔`），支持重命名、勾选保留/剔除及「预览」联动左侧 3D 视口；随「保存到当前包 / 另存为新 ZIP...」写回 `*.difference.ini`。
+
 ## v0.3.25
 - 窗口标题改为自动读取程序集版本号（`typeof(MainWindow).Assembly.GetName().Version`），移除 `MainWindow.xaml` 中硬编码的版本号。
 - `README.md` 标题移除版本号，保持为 `# HD2 Model Studio`。

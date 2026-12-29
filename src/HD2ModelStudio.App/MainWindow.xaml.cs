@@ -91,7 +91,7 @@ public partial class MainWindow : Window
 		vm.IrisScale = settings.IrisScale;
 		var ver = typeof(MainWindow).Assembly.GetName().Version;
 		if (ver is not null)
-			Title = $"HD2 Model Studio v{ver.Major}.{ver.Minor}.{ver.Build}";
+			HeaderVersionText.Text = $"v{ver.Major}.{ver.Minor}.{ver.Build}";
 
 		var legacyBase = string.IsNullOrWhiteSpace(settings.LastOutputDirectory) ? null : settings.LastOutputDirectory;
 		var rawOrd = !string.IsNullOrWhiteSpace(settings.LastOrdinaryOutputDirectory)
