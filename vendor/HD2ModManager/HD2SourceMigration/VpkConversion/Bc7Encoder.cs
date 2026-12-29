@@ -115,13 +115,40 @@ public sealed class Bc7Encoder
 	/// </summary>
 	/// <param name="srgb">底色用 <c>BC7_UNORM_SRGB</c>(99)；法线/粗糙/金属/掩码用 <c>BC7_UNORM</c>(98)。</param>
 	/// <param name="mipCount">要保留的 mip 层数；HD2 出货只留 <c>mip0</c>，所以默认 1。</param>
+	private static bool IsPowerOfTwo(int value) => value >= 4 && (value & (value - 1)) == 0;
+
+	private static int NextPowerOfTwo(int value)
+	{
+		if (value <= 4) return 4;
+		if (value >= 4096) return 4096;
+		var v = value - 1;
+		v |= v >> 1;
+		v |= v >> 2;
+		v |= v >> 4;
+		v |= v >> 8;
+		v |= v >> 16;
+		return Math.Clamp(v + 1, 4, 4096);
+	}
+
 	public byte[] EncodeToBc7(byte[] sourceDds, bool srgb, int mipCount = 1)
 	{
 		var format = srgb ? "BC7_UNORM_SRGB" : "BC7_UNORM";
+		int? resizeWidth = null;
+		int? resizeHeight = null;
+		if (sourceDds.Length >= 20)
+		{
+			var height = (int)BinaryPrimitives.ReadUInt32LittleEndian(sourceDds.AsSpan(12, 4));
+			var width = (int)BinaryPrimitives.ReadUInt32LittleEndian(sourceDds.AsSpan(16, 4));
+			if (width > 0 && height > 0 && (!IsPowerOfTwo(width) || !IsPowerOfTwo(height)))
+			{
+				resizeWidth = IsPowerOfTwo(width) ? width : NextPowerOfTwo(width);
+				resizeHeight = IsPowerOfTwo(height) ? height : NextPowerOfTwo(height);
+			}
+		}
 		var start = Stopwatch.GetTimestamp();
 		try
 		{
-			var output = Transcode(sourceDds, format, mipCount);
+			var output = Transcode(sourceDds, format, mipCount, resizeWidth, resizeHeight);
 			ValidateBc7Output(output, srgb);
 			return output;
 		}
@@ -135,7 +162,7 @@ public sealed class Bc7Encoder
 	/// 才能把 alpha 清零，再编成 BC7 —— 两步。BC7 是压缩格式，直接改它的 alpha 要自己实现编码器。
 	/// </para>
 	/// </summary>
-	public byte[] Transcode(byte[] sourceDds, string formatName, int mipCount = 1)
+	public byte[] Transcode(byte[] sourceDds, string formatName, int mipCount = 1, int? resizeWidth = null, int? resizeHeight = null)
 	{
 		ArgumentNullException.ThrowIfNull(sourceDds);
 		ArgumentException.ThrowIfNullOrWhiteSpace(formatName);
@@ -159,6 +186,13 @@ public sealed class Bc7Encoder
 				RedirectStandardError = false,
 				RedirectStandardInput = false,
 			};
+			if (resizeWidth is > 0 && resizeHeight is > 0)
+			{
+				startInfo.ArgumentList.Add("-w");
+				startInfo.ArgumentList.Add(resizeWidth.Value.ToString());
+				startInfo.ArgumentList.Add("-h");
+				startInfo.ArgumentList.Add(resizeHeight.Value.ToString());
+			}
 			foreach (var argument in new[] { "-nologo", "-y", "-f", formatName, "-m", mipCount.ToString(), "-o", workDirectory, inputPath })
 				startInfo.ArgumentList.Add(argument);
 			if (formatName.StartsWith("BC7", StringComparison.OrdinalIgnoreCase))
