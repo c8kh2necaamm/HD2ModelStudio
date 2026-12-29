@@ -216,7 +216,7 @@
                 </Border>
 
                 <!-- 双视口 3D 舞台 + 骨骼/碰撞体/交线 2D 叠加层 -->
-                <Border Grid.Row="1" x:Name="Stage" Background="#1E242E" ClipToBounds="True"
+                <Border Grid.Row="1" x:Name="Stage" Background="#142132" ClipToBounds="True"
                         MouseDown="OnStageDown"
                         MouseMove="OnStageMove"
                         MouseUp="OnStageUp"

@@ -3,6 +3,7 @@
 ## v0.3.28
 - 根治多 PMX 压缩包导出普通 Mod 报错：`SourceRetargetPipeline.cs` 在 `SourceAssetArchive.IsEmbeddedCharacterPath(vpkPath)` 为真时改用 `SourceAssetArchive.OpenEmbeddedCharacter(vpkPath, modelStem)`，一次修复 `OrdinaryModExportService.cs` 与 `ModelImportSession.cs`。
 - 修复 `ModelImportSession.cs` 预览多 PMX 嵌入式压缩包时重复调用 `SourceMaterialSource.Open(sourcePaths)` 的问题：当 `archive is EmbeddedCharacterArchive` 时直接跳过。
+- 将中间 3D 视口 `Stage` 背景色由 `#1E242E` 恢复为 `#142132`（与 `IasEquipmentWindow` 一致）。
 
 ## v0.3.27
 - 修复 `IasEditorWindow.cs` 中 `IasDifferenceSwitchEditor` 误传 `LoadedIasPhysicsPackage` 而非 `package.SourcePath` 导致的编译错误。
