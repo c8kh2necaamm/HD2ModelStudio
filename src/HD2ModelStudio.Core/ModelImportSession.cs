@@ -137,12 +137,23 @@ public static class ModelImportSession
 		if (string.IsNullOrWhiteSpace(path))
 			return false;
 		if (Directory.Exists(path))
-			return SourceAssetArchive.GetGmodPlayerModels(path).Count > 0;
-		return File.Exists(path) && SourceAssetArchive.IsSupportedPath(path);
+			return SourceAssetArchive.GetGmodPlayerModels(path).Count > 0 || PmxLooseSourceStaging.DirectoryContainsLoosePmx(path);
+		return File.Exists(path) && (SourceAssetArchive.IsSupportedPath(path) || PmxLooseSourceStaging.IsLoosePmxFile(path));
 	}
 
 	public static IReadOnlyList<string> EnumerateAvailableModels(string sourcePath)
 	{
+		if (PmxLooseSourceStaging.IsLoosePmxFile(sourcePath))
+			return [Path.GetFileName(sourcePath)];
+
+		if (Directory.Exists(sourcePath) && PmxLooseSourceStaging.DirectoryContainsLoosePmx(sourcePath))
+		{
+			var staged = PmxLooseSourceStaging.EnsureStagedZip(sourcePath);
+			var pmxModels = SourceAssetArchive.ListPmxModels(staged);
+			if (pmxModels.Count > 0)
+				return pmxModels.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+		}
+
 		if (Directory.Exists(sourcePath) || sourcePath.EndsWith(".gma", StringComparison.OrdinalIgnoreCase))
 		{
 			return SourceAssetArchive.GetGmodPlayerModels(sourcePath)
@@ -181,11 +192,17 @@ public static class ModelImportSession
 	public static string? ResolveEffectiveModelStem(string sourcePath, string? requestedStem, out string? autoPickNote)
 	{
 		autoPickNote = null;
-		if (string.IsNullOrWhiteSpace(sourcePath) || Directory.Exists(sourcePath))
+		if (string.IsNullOrWhiteSpace(sourcePath))
 			return requestedStem;
 
-		if (!sourcePath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+		var resolvedPath = sourcePath;
+		if (PmxLooseSourceStaging.IsLoosePmxFile(sourcePath) || (Directory.Exists(sourcePath) && PmxLooseSourceStaging.DirectoryContainsLoosePmx(sourcePath)))
+			resolvedPath = PmxLooseSourceStaging.EnsureStagedZip(sourcePath);
+
+		if (Directory.Exists(resolvedPath) || !resolvedPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
 			return requestedStem;
+
+		sourcePath = resolvedPath;
 
 		IReadOnlyList<string> pmxModels;
 		try

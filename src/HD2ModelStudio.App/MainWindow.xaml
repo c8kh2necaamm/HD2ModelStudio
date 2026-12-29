@@ -665,7 +665,14 @@
 
                                     <CheckBox Content="使用女性骨架 (Female，取消勾选则为 Male)" IsChecked="{Binding IasRigFemale}" Margin="0,0,0,8" />
                                     <CheckBox Content="启用 IAS 物理" IsChecked="{Binding IasWithPhysics}" Margin="0,0,0,8" />
-                                    <CheckBox Content="自动生成物理链" IsChecked="{Binding IasAutoPhysics}" IsEnabled="{Binding IasWithPhysics}" Margin="0,0,0,12" />
+                                    <CheckBox Content="自动生成物理链" IsChecked="{Binding IasAutoPhysics}" IsEnabled="{Binding IasWithPhysics}" Margin="0,0,0,10" />
+
+                                    <TextBlock Text="{Binding IasExportNamePreview}"
+                                               Foreground="{StaticResource TextSecondaryBrush}"
+                                               FontSize="11"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding IasExportNamePreview}"
+                                               Margin="0,0,0,5" />
 
                                     <Button Content="导出单个 IAS 2.0 Mod"
                                             Style="{StaticResource PrimaryButton}"

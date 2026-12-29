@@ -215,7 +215,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
 		set
 		{
 			if (SetField(ref modName, value))
+			{
 				OnPropertyChanged(nameof(OrdinaryExportNamePreview));
+				OnPropertyChanged(nameof(IasExportNamePreview));
+			}
 		}
 	}
 
@@ -480,9 +483,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
 	{
 		get
 		{
-			var baseName = string.IsNullOrWhiteSpace(modName) ? "HD2ModelMod" : modName.Trim();
-			var effective = OrdinaryModExportService.BuildOutputModName(baseName, selectedArmor, mergeHeadIntoBody);
+			var effective = ExportNameFormatter.BuildOrdinaryName(modName, selectedArmor, mergeHeadIntoBody);
 			return packageAsZip ? $"将导出：{effective}.zip" : $"将导出：{effective}/";
+		}
+	}
+
+	public string IasExportNamePreview
+	{
+		get
+		{
+			var effective = ExportNameFormatter.BuildIasName(modName);
+			return $"将导出：{effective}.zip";
 		}
 	}
 

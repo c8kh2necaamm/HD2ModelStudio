@@ -206,13 +206,14 @@ public sealed class IasModExportService
 			}
 		}
 
-		var safeName = SanitizeName(options.ModName);
+		var effectiveSourcePath = PmxLooseSourceStaging.EnsureStagedZip(options.SourcePath);
+		var safeName = ExportNameFormatter.BuildIasName(options.ModName);
 		Directory.CreateDirectory(PortablePaths.TempRoot);
 		var stageDir = Path.Combine(
 			PortablePaths.TempRoot,
 			$"ias_stage_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..6]}");
 
-		var effectiveStem = ModelImportSession.ResolveEffectiveModelStem(options.SourcePath, options.ModelStem, out var autoPickNote);
+		var effectiveStem = ModelImportSession.ResolveEffectiveModelStem(effectiveSourcePath, options.ModelStem, out var autoPickNote);
 		if (!string.IsNullOrWhiteSpace(autoPickNote))
 			progress?.Report(autoPickNote);
 
@@ -238,7 +239,7 @@ public sealed class IasModExportService
 		};
 
 		var service = new IasPackagingService();
-		var step1 = await service.ConvertSourceAsync(options.SourcePath, pkgOptions, progress, ct).ConfigureAwait(false);
+		var step1 = await service.ConvertSourceAsync(effectiveSourcePath, pkgOptions, progress, ct).ConfigureAwait(false);
 
 		var warnings = step1.Warnings.ToList();
 		if (!string.IsNullOrWhiteSpace(autoPickNote))
@@ -408,10 +409,5 @@ public sealed class IasModExportService
 		}
 	}
 
-	private static string SanitizeName(string raw)
-	{
-		var invalid = Path.GetInvalidFileNameChars();
-		var cleaned = new string(raw.Trim().Select(c => invalid.Contains(c) ? '_' : c).ToArray());
-		return string.IsNullOrWhiteSpace(cleaned) ? "HD2_IAS_Model" : cleaned;
-	}
+
 }

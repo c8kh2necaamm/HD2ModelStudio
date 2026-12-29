@@ -1134,7 +1134,7 @@ public partial class MainWindow : Window
 		var dialog = new OpenFileDialog
 		{
 			Title = "选择源模型",
-			Filter = "源模型|*.vpk;*.gma;*.glb;*.fbx;*.vrm;*.unitypackage;*.zip|所有文件|*.*",
+			Filter = SourceModelFileFilter,
 			Multiselect = true,
 			InitialDirectory = Directory.Exists(settings.LastModelDirectory) ? settings.LastModelDirectory : null,
 		};
@@ -1204,7 +1204,7 @@ public partial class MainWindow : Window
 		var dialog = new OpenFileDialog
 		{
 			Title = "添加到批量队列",
-			Filter = "源模型|*.vpk;*.gma;*.glb;*.fbx;*.vrm;*.unitypackage;*.zip|所有文件|*.*",
+			Filter = SourceModelFileFilter,
 			Multiselect = true,
 			InitialDirectory = Directory.Exists(settings.LastModelDirectory) ? settings.LastModelDirectory : null,
 		};
@@ -1799,21 +1799,97 @@ public partial class MainWindow : Window
 		OpenPathInExplorer(vm.IasOutputDirectory);
 	}
 
+	[System.Runtime.InteropServices.DllImport("user32.dll")]
+	private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+	[System.Runtime.InteropServices.DllImport("user32.dll")]
+	private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
+	[System.Runtime.InteropServices.DllImport("user32.dll")]
+	private static extern bool IsIconic(IntPtr hWnd);
+
 	private static void OpenPathInExplorer(string? path)
 	{
 		if (string.IsNullOrWhiteSpace(path)) return;
 		try
 		{
-			if (File.Exists(path))
-				Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
-			else if (Directory.Exists(path))
-				Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+			var fullPath = Path.GetFullPath(path);
+			var isFile = File.Exists(fullPath);
+			var isDir = !isFile && Directory.Exists(fullPath);
+			if (!isFile && !isDir) return;
+
+			if (TryActivateExistingExplorerWindow(fullPath, isFile))
+				return;
+
+			if (isFile)
+				Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{fullPath}\"") { UseShellExecute = true });
+			else
+				Process.Start(new ProcessStartInfo("explorer.exe", $"\"{fullPath}\"") { UseShellExecute = true });
 		}
 		catch
 		{
 		}
 	}
 
+	private static bool TryActivateExistingExplorerWindow(string fullPath, bool isFile)
+	{
+		try
+		{
+			var targetDir = isFile ? Path.GetDirectoryName(fullPath) : fullPath;
+			if (string.IsNullOrWhiteSpace(targetDir)) return false;
+			var normalizedTarget = Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetDir));
+
+			var shellType = Type.GetTypeFromProgID("Shell.Application");
+			if (shellType is null) return false;
+			dynamic? shell = Activator.CreateInstance(shellType);
+			if (shell is null) return false;
+			dynamic windows = shell.Windows();
+			int count = windows.Count;
+			for (var i = 0; i < count; i++)
+			{
+				dynamic? win = windows.Item(i);
+				if (win is null) continue;
+				string? url = null;
+				try { url = win.LocationURL; } catch { continue; }
+				if (string.IsNullOrWhiteSpace(url) || !url.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+					continue;
+
+				var localPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(new Uri(url).LocalPath));
+				if (!string.Equals(localPath, normalizedTarget, StringComparison.OrdinalIgnoreCase))
+					continue;
+
+				if (isFile)
+				{
+					try
+					{
+						dynamic doc = win.Document;
+						dynamic folder = doc.Folder;
+						dynamic? item = folder.ParseName(Path.GetFileName(fullPath));
+						if (item is not null)
+							doc.SelectItem(item, 0x1D); // SVSI_SELECT | SVSI_DESELECTOTHERS | SVSI_ENSUREVISIBLE | SVSI_FOCUSED
+					}
+					catch
+					{
+					}
+				}
+
+				var hwnd = new IntPtr(Convert.ToInt64(win.HWND));
+				if (hwnd != IntPtr.Zero)
+				{
+					if (IsIconic(hwnd))
+						ShowWindow(hwnd, 9); // SW_RESTORE
+					SetForegroundWindow(hwnd);
+				}
+				return true;
+			}
+		}
+		catch
+		{
+		}
+		return false;
+	}
+
+	private const string SourceModelFileFilter = "源模型|*.vpk;*.gma;*.glb;*.fbx;*.vrm;*.unitypackage;*.pmx;*.zip|所有文件|*.*";
 	private const string DefaultPreviewHint = "IAS 物理预览 · 请点击左上角「打开 IAS 包...」或导出后点击下方记录";
 
 	private void ShowPreviewUnsupported(string message)

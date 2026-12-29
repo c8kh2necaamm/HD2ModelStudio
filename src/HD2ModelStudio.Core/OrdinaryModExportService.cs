@@ -60,8 +60,6 @@ public sealed partial class OrdinaryModExportService
 		[CustomizationKitSlot.RightArm] = BodyRegion.RightArm,
 	};
 
-	[GeneratedRegex(@"^([A-Za-z]{1,6})[\-\u2010\u2011\u2012\u2013\u2014](\d+[A-Za-z0-9]*)", RegexOptions.CultureInvariant)]
-	private static partial Regex ArmorCodePrefixRegex();
 
 	public async Task<OrdinaryModExportResult> ExportAsync(
 		GameDataWorkspace workspace,
@@ -78,8 +76,9 @@ public sealed partial class OrdinaryModExportService
 		try
 		{
 			ct.ThrowIfCancellationRequested();
-			var fullSource = Path.GetFullPath(options.SourcePath);
-			var defaultName = GetOriginalSourceName(fullSource);
+			var originalSource = Path.GetFullPath(options.SourcePath);
+			var defaultName = GetOriginalSourceName(originalSource);
+			var fullSource = PmxLooseSourceStaging.EnsureStagedZip(originalSource);
 			var rawModName = string.IsNullOrWhiteSpace(options.ModName) ? defaultName : options.ModName;
 			var effectiveName = BuildOutputModName(rawModName, options.TargetArmor, options.MergeHeadIntoBody);
 			var safeName = SanitizeFileName(effectiveName);
@@ -508,63 +507,19 @@ public sealed partial class OrdinaryModExportService
 	}
 
 	/// <summary>
-	/// 在普通 Mod 导出文件名后追加替换的目标护甲型号（如 DP-8“山峦鳞甲” → 角色名_DP-8）。
+	/// 委托给统一命名工具 ExportNameFormatter.BuildOrdinaryName。
 	/// </summary>
 	public static string BuildOutputModName(string baseModName, ArmorTargetSummary? targetArmor, bool mergeHeadIntoBody = false)
-	{
-		var cleanBase = string.IsNullOrWhiteSpace(baseModName) ? "HD2ModelMod" : baseModName.Trim();
-		var result = cleanBase;
-		if (targetArmor is not null && !string.IsNullOrWhiteSpace(targetArmor.Name))
-		{
-			var armorTag = ExtractArmorModelCode(targetArmor.Name);
-			if (!string.IsNullOrWhiteSpace(armorTag) &&
-				!result.EndsWith("_" + armorTag, StringComparison.OrdinalIgnoreCase) &&
-				!result.EndsWith("-" + armorTag, StringComparison.OrdinalIgnoreCase))
-			{
-				result = $"{result}_{armorTag}";
-			}
-		}
+		=> ExportNameFormatter.BuildOrdinaryName(baseModName, targetArmor, mergeHeadIntoBody);
 
-		if (mergeHeadIntoBody && !result.EndsWith("_头身合并", StringComparison.OrdinalIgnoreCase))
-			result = $"{result}_头身合并";
-
-		return result;
-	}
-
-	/// <summary>
-	/// 从护甲显示名中提取型号编号（如 DP-8“山峦鳞甲” → DP-8，B-01 战术 → B-01）；无编号前缀时回退为清洗后的护甲名。
-	/// </summary>
 	public static string ExtractArmorModelCode(string armorName)
-	{
-		if (string.IsNullOrWhiteSpace(armorName))
-			return string.Empty;
-
-		var trimmed = armorName.Trim();
-		var match = ArmorCodePrefixRegex().Match(trimmed);
-		if (match.Success)
-			return $"{match.Groups[1].Value.ToUpperInvariant()}-{match.Groups[2].Value.ToUpperInvariant()}";
-
-		return SanitizeFileName(trimmed);
-	}
+		=> ExportNameFormatter.ExtractArmorModelCode(armorName);
 
 	public static string GetOriginalSourceName(string sourcePath)
-	{
-		var trimmed = sourcePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-		if (Directory.Exists(trimmed))
-			return Path.GetFileName(trimmed);
-
-		var fileName = Path.GetFileName(trimmed);
-		if (fileName.EndsWith(".pmx.zip", StringComparison.OrdinalIgnoreCase))
-			return fileName[..^".pmx.zip".Length];
-		return Path.GetFileNameWithoutExtension(fileName);
-	}
+		=> ExportNameFormatter.GetOriginalSourceName(sourcePath);
 
 	private static string SanitizeFileName(string raw)
-	{
-		var invalid = Path.GetInvalidFileNameChars();
-		var cleaned = new string(raw.Trim().Select(c => invalid.Contains(c) ? '_' : c).ToArray());
-		return string.IsNullOrWhiteSpace(cleaned) ? "HD2ModelMod" : cleaned;
-	}
+		=> ExportNameFormatter.SanitizeFileName(raw);
 
 	private static void CopyDirectoryFiles(string sourceDir, string destinationDir)
 	{

@@ -38,8 +38,11 @@ public sealed class IasPreviewService
 			if (string.Equals(metaMode, "ias", StringComparison.OrdinalIgnoreCase))
 				return true;
 
-			if (Directory.EnumerateFiles(path, "manifest.json", SearchOption.AllDirectories).Any()
-				|| Directory.EnumerateFiles(path, "authored_manifest.json", SearchOption.AllDirectories).Any())
+			// 若目录本身是源模型（GMod / 散装 PMX），不误判为 IAS 包
+			if (PmxLooseSourceStaging.DirectoryContainsLoosePmx(path) || HasGmodAddonInDirectory(path))
+				return false;
+
+			if (DirectoryContainsIasMarker(path))
 				return true;
 
 			var zips = Directory.EnumerateFiles(path, "*.zip", SearchOption.TopDirectoryOnly).ToArray();
@@ -52,6 +55,35 @@ public sealed class IasPreviewService
 		return false;
 	}
 
+	private static bool HasGmodAddonInDirectory(string path)
+	{
+		try { return HD2SourceModel.SourceAssetArchive.GetGmodPlayerModels(path).Count > 0; }
+		catch { return false; }
+	}
+
+	private static bool DirectoryContainsIasMarker(string dirPath)
+	{
+		try
+		{
+			var candidateDirs = new List<string> { dirPath };
+			candidateDirs.AddRange(Directory.EnumerateDirectories(dirPath, "*", SearchOption.TopDirectoryOnly));
+			foreach (var dir in candidateDirs)
+			{
+				if (File.Exists(Path.Combine(dir, "manifest.json"))
+					|| File.Exists(Path.Combine(dir, "authored_manifest.json"))
+					|| Directory.EnumerateFiles(dir, "*.patch_*", SearchOption.TopDirectoryOnly).Any())
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
 	private static bool LooksLikeIasZip(string zipPath)
 	{
 		var metaMode = TryReadEmbeddedModeFromZip(zipPath);
@@ -60,13 +92,8 @@ public sealed class IasPreviewService
 		if (string.Equals(metaMode, "ias", StringComparison.OrdinalIgnoreCase))
 			return true;
 
-		if (ContainsIasManifestEntry(zipPath))
-			return true;
-
-		var name = Path.GetFileName(zipPath);
-		return name.EndsWith("_Patch.zip", StringComparison.OrdinalIgnoreCase)
-			|| name.Contains("IAS", StringComparison.OrdinalIgnoreCase)
-			|| name.Contains("MainMod", StringComparison.OrdinalIgnoreCase);
+		// 仅依据压缩包实际内容判定，避免如 Krorina_IAS_Ready.zip 这类含 IAS 字样的源模型包被误判
+		return ContainsIasManifestOrPatchEntry(zipPath);
 	}
 
 	private static string? TryReadEmbeddedModeFromDirectory(string dirPath)
@@ -104,14 +131,15 @@ public sealed class IasPreviewService
 		}
 	}
 
-	private static bool ContainsIasManifestEntry(string zipPath)
+	private static bool ContainsIasManifestOrPatchEntry(string zipPath)
 	{
 		try
 		{
 			using var archive = ZipFile.OpenRead(zipPath);
 			return archive.Entries.Any(e =>
 				string.Equals(e.Name, "manifest.json", StringComparison.OrdinalIgnoreCase)
-				|| string.Equals(e.Name, "authored_manifest.json", StringComparison.OrdinalIgnoreCase));
+				|| string.Equals(e.Name, "authored_manifest.json", StringComparison.OrdinalIgnoreCase)
+				|| e.Name.Contains(".patch_", StringComparison.OrdinalIgnoreCase));
 		}
 		catch
 		{

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.24
+- 统一导出命名函数（`ExportNameFormatter`）：集中管理普通与 IAS 的基础名清洗、护甲型号提取、`头身合并` 后缀（由 `_头身合并` 改为 `_merged`）及 IAS 短标识（`_IAS`，已带不重复），供导出服务与两边预览 4 处共用。
+- IAS 导出页签新增与普通导出一致的实时导出名预览行（`将导出：<最终文件名>.zip`），位于导出按钮上方，随 Mod 名实时刷新。
+- 支持散装 `.pmx` 文件与含 `.pmx` 目录导入（`PmxLooseSourceStaging`）：零新依赖，使用 .NET 自带 `ZipFile`（`NoCompression`）+ `PmxAssetArchive.ReadTextureReferences()` 自动暂存到 `PortablePaths.TempRoot\pmx_stage\`（按路径+修改时间+大小复用缓存，退出时统一清理）。
+- 抽离 `MainWindow.xaml.cs` 重复的源模型文件选择框 `Filter` 常量并补上 `*.pmx`。
+- 修复拖放 IAS 识别误判（如 `Krorina_IAS_Ready.zip`）：`IasPreviewService.LooksLikeIasZip` 取消纯文件名兜底，改为仅依据内容判定（`.hd2modelstudio.json`、`manifest.json`、`authored_manifest.json`、`*.patch_*`）；目录探测优先检查 `.hd2modelstudio.json`，排除含源模型的目录并限制递归深度。
+- 打开目录 / 定位文件复用已有资源管理器窗口：通过 Windows 自带 `Shell.Application` 查找已打开相同目录的窗口，命中则直接置前（定位文件时调用 `SelectItem` 高亮选中），未命中再回退启动新窗口。
+
 ## v0.3.23
 - 「普通 Mod」页签新增「共用部件」实时冲突提示：选中目标护甲/头盔时即时分析是否有其他原版护甲/头盔共用其 `Unit` 部件（排除披风），有冲突时显示警示与可展开明细。
 - 勾选「头身合并」后，普通 Mod 导出文件名与实时预览（`将导出：...`）自动追加 `_头身合并` 后缀（单次与批量导出均生效）。
