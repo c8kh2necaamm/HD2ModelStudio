@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.27
+- 修复 `IasEditorWindow.cs` 中 `IasDifferenceSwitchEditor` 误传 `LoadedIasPhysicsPackage` 而非 `package.SourcePath` 导致的编译错误。
+- 修复普通 Mod 导出多 PMX 压缩包报错：在 `SourceMaterialSource.cs` 新增 `OpenEmbedded(string path, string? modelStem)`，`OrdinaryModExportService.cs` 读取嵌入式材质时传入 `effectiveStem`（使用最左栏选中的模型）。
+
 ## v0.3.26
 - 系统窗口标题栏去掉版本号，固定显示 `HD2 Model Studio`。
 - 顶栏灰色版本号改为自动读取程序集版本（移除 `MainWindow.xaml` 硬编码的 `v0.3.23`）。

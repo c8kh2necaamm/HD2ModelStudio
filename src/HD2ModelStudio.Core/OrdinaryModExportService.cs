@@ -112,7 +112,7 @@ public sealed partial class OrdinaryModExportService
 				materialPaths.AddRange(options.ExtraMaterialVpks.Where(File.Exists));
 
 			var materialSource = isEmbedded
-				? SourceMaterialSource.Open([fullSource]).ScopedTo(fullSource)
+				? SourceMaterialSource.OpenEmbedded(fullSource, effectiveStem)
 				: SourceMaterialSource.Open(materialPaths);
 
 			SourceMaterialConverter? materialConverter = null;

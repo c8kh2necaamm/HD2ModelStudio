@@ -584,8 +584,8 @@ internal sealed partial class IasEditorWindow : Window
                 }
                 else
                 {
-                    savedPath = string.IsNullOrWhiteSpace(saveAsZipPath) ? package : saveAsZipPath;
-                    await Task.Run(() => IasDifferenceSwitchEditor.ApplyEditsToZip(package, savedPath, switchEdits), lifetime.Token);
+                    savedPath = string.IsNullOrWhiteSpace(saveAsZipPath) ? package.SourcePath : saveAsZipPath;
+                    await Task.Run(() => IasDifferenceSwitchEditor.ApplyEditsToZip(package.SourcePath, savedPath, switchEdits), lifetime.Token);
                 }
                 LastSavedPath = savedPath;
                 done = true;
@@ -667,7 +667,7 @@ internal sealed partial class IasEditorWindow : Window
                 };
                 appearance.ItemsSource = outfit.Appearances;
                 appearance.SelectedIndex = 0;
-                PopulateF4Switches(IasDifferenceSwitchEditor.ReadSwitchesFromZip(package));
+                PopulateF4Switches(IasDifferenceSwitchEditor.ReadSwitchesFromZip(package.SourcePath));
                 apply.IsEnabled = copy.IsEnabled = true;
                 sockets.IsEnabled = !string.IsNullOrWhiteSpace(gameDataDirectory);
                 Schedule();

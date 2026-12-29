@@ -94,6 +94,12 @@ public sealed class SourceMaterialSource
 	public static SourceMaterialSource Open(IEnumerable<string> vpkPaths, Action<string>? onAssetRead)
 		=> Open(vpkPaths, onAssetRead, openEmbedded: null);
 
+	public static SourceMaterialSource OpenEmbedded(string path, string? modelStem)
+	{
+		var archive = SourceAssetArchive.OpenEmbeddedCharacter(path, modelStem);
+		return ScopeEmbedded(archive, path);
+	}
+
 	internal static SourceMaterialSource ScopeEmbedded(EmbeddedCharacterArchive archive, string path,
 		IReadOnlyList<EmbeddedCharacterArchive>? additionalArchives = null)
 		=> Open([path], onAssetRead: null, openEmbedded: archive, additionalArchives).ScopedTo(path);
