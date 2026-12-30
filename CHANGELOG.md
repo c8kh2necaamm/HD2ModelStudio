@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.3.43
+- **精简 Release 发布包体积（移除 `*.pdb`）**（`HD2ModelStudio.App.csproj`）：关闭 Release 调试符号输出并在 `Publish` 后自动清理 `libSkiaSharp.pdb`（约 97 MB）及各依赖的 `*.pdb` 调试符号文件，不影响任何运行功能。
+
 ## v0.3.42
 - **精简导出元数据 `.hd2modelstudio.json`**（`SessionExportRecord.cs` / `IasModExportService.cs` / `MainWindow.PhysicsRegions.cs`）：移除写入 `sourceModelPath`（本机路径）与 `physicsRegions` 两个字段，同时删除不再使用的 `ReadPhysicsRecipeFromZip`。
 
