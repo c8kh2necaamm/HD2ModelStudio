@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.36
+- 新增「普通 Mod 转 IAS...」功能（`IasModExportService.ConvertPatchModAsync` / `MainWindow`）：支持将已有的普通 HD2 护甲/头盔补丁 Mod（`.zip` / `.rar` / `.7z` 或含 `*.patch_*` 的目录）转换为 IAS 2.0 单包（缺少官方转换器时自动回退双包），转换完成后自动加入已导出列表并加载 3D 预览。
+- 复用现有依赖定位与封装流程：仅需便携 Python、`HD2SDK-AQ-Edition`、`IAS Generator` 与有效游戏 `data\` 目录，不依赖 `texconv.exe` 或 `L4D2` 目录。
+- 在主窗口拖放中补充普通 HD2 补丁 Mod 识别（`LooksLikeOrdinaryPatchMod`），仅在非 IAS 包时弹窗询问是否转换，避免误判第三方 IAS 2.0 单包。
+
 ## v0.3.35
 - 修复打开 `.rar` / `.7z` 压缩包时的格式显示与判断（`MainWindow.xaml.cs`）：按解压后的实际路径识别 `DescribeSourceFormat` 和 `isEmbedded`（散装 PMX 目录直接显示 `PMX`），并跳过无用的附属材质 VPK 检查。
 - 完善 `ExternalArchiveStaging.cs` 边界处理：将 `.done` 缓存标记文件移至解压目录外（`extractRoot + ".done"`），避免混入暂存 `.zip`；补充解压条目路径防越界校验。

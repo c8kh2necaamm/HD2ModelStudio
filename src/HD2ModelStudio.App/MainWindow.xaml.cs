@@ -1646,6 +1646,153 @@ public partial class MainWindow : Window
 			await LoadIasPhysicsPackageAsync(previewTarget);
 	}
 
+	private async void OnConvertPatchToIasClick(object sender, RoutedEventArgs e)
+	{
+		var dlg = new Microsoft.Win32.OpenFileDialog
+		{
+			Title = "选择要转换为 IAS 2.0 的普通 HD2 Mod",
+			Filter = "普通 HD2 Mod 压缩包 (*.zip;*.rar;*.7z)|*.zip;*.rar;*.7z|所有文件 (*.*)|*.*"
+		};
+		if (dlg.ShowDialog(this) != true)
+			return;
+
+		await ConvertPatchModToIasAsync(dlg.FileName);
+	}
+
+	private async Task ConvertPatchModToIasAsync(string inputPath)
+	{
+		if (!GameDataWorkspace.IsValidGameDataDirectory(vm.GameDataDirectory))
+		{
+			MessageBox.Show("请先选择有效的 Helldivers 2\\data 目录。", "缺少游戏目录", MessageBoxButton.OK, MessageBoxImage.Warning);
+			return;
+		}
+		if (string.IsNullOrWhiteSpace(vm.IasOutputDirectory))
+		{
+			MessageBox.Show("请先选择 IAS 输出目录。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+			return;
+		}
+
+		string? previewTarget = null;
+		activeExportCts = new CancellationTokenSource();
+		vm.IsBusy = true;
+		vm.CanCancelExport = true;
+
+		try
+		{
+			Directory.CreateDirectory(vm.IasOutputDirectory);
+			SaveExportDefaults();
+			var modName = ExportNameFormatter.GetOriginalSourceName(inputPath);
+			vm.AppendLog($"开始将普通 Mod 转换为 IAS 2.0：{Path.GetFileName(inputPath)}");
+
+			var progress = new Progress<string>(msg =>
+			{
+				vm.AppendLog(msg);
+				ScrollLogToEnd();
+			});
+
+			var result = await iasExportService.ConvertPatchModAsync(
+				inputPath,
+				vm.IasOutputDirectory,
+				vm.GameDataDirectory,
+				modName,
+				vm.IasRigFemale ? IasRigGender.Female : IasRigGender.Male,
+				vm.IasWithPhysics,
+				vm.IasAutoPhysics,
+				settings.CustomGeneratorDirectory,
+				settings.CustomAqSdkDirectory,
+				progress,
+				activeExportCts.Token);
+
+			foreach (var w in result.Warnings)
+				vm.AppendLog($"[警告] {w}");
+			foreach (var err in result.Errors)
+				vm.AppendLog($"[错误] {err}");
+
+			if (result.IsSuccess && result.UsedSinglePatchMode && !string.IsNullOrWhiteSpace(result.SinglePatchZip))
+			{
+				vm.AppendLog($"普通 Mod 转 IAS 2.0 单包成功：{result.SinglePatchZip}");
+				previewTarget = result.SinglePatchZip;
+				vm.AddOrUpdateSessionExport(new SessionExportRecord(
+					BatchExportMode.IasMod,
+					inputPath,
+					null,
+					[],
+					vm.IasOutputDirectory,
+					result.SinglePatchZip,
+					modName,
+					true,
+					"来自普通 Mod",
+					null,
+					null,
+					false,
+					false,
+					null,
+					null,
+					vm.IasRigFemale ? IasRigGender.Female : IasRigGender.Male,
+					vm.IasWithPhysics,
+					vm.IasAutoPhysics,
+					false,
+					false,
+					8.0 / 7.0,
+					1.0));
+				SetBottomStatusText($"✓ 普通 Mod 转 IAS 完成，已自动加载预览：{Path.GetFileName(result.SinglePatchZip)}", result.SinglePatchZip);
+			}
+			else if (result.IsSuccess && !string.IsNullOrWhiteSpace(result.MainModZip))
+			{
+				var iasOutDir = Path.GetDirectoryName(result.MainModZip) ?? vm.IasOutputDirectory;
+				vm.AppendLog($"普通 Mod 转 IAS 双包成功：{iasOutDir}");
+				previewTarget = result.PreviewStageDirectory ?? iasOutDir;
+				vm.AddOrUpdateSessionExport(new SessionExportRecord(
+					BatchExportMode.IasMod,
+					inputPath,
+					null,
+					[],
+					vm.IasOutputDirectory,
+					iasOutDir,
+					modName,
+					false,
+					"来自普通 Mod",
+					null,
+					null,
+					false,
+					false,
+					null,
+					null,
+					vm.IasRigFemale ? IasRigGender.Female : IasRigGender.Male,
+					vm.IasWithPhysics,
+					vm.IasAutoPhysics,
+					false,
+					false,
+					8.0 / 7.0,
+					1.0));
+				SetBottomStatusText($"✓ 普通 Mod 转 IAS 完成（双包），已自动加载预览：{Path.GetFileName(result.MainModZip)}", result.MainModZip);
+			}
+			else
+			{
+				MessageBox.Show(
+					string.Join("\n", result.Errors.Take(4)),
+					"转换失败",
+					MessageBoxButton.OK,
+					MessageBoxImage.Warning);
+			}
+		}
+		catch (OperationCanceledException)
+		{
+			vm.AppendLog("普通 Mod 转 IAS 已取消。");
+		}
+		finally
+		{
+			activeExportCts.Dispose();
+			activeExportCts = null;
+			vm.CanCancelExport = false;
+			vm.IsBusy = false;
+			ScrollLogToEnd();
+		}
+
+		if (!string.IsNullOrWhiteSpace(previewTarget))
+			await LoadIasPhysicsPackageAsync(previewTarget);
+	}
+
 	private async void OnBatchExportOrdinaryClick(object sender, RoutedEventArgs e) =>
 		await RunBatchExportAsync(BatchExportMode.OrdinaryMod, failedOnly: false);
 
@@ -2210,6 +2357,16 @@ public partial class MainWindow : Window
 		{
 			if (IasPreviewService.LooksLikeIasPackage(paths[0]))
 				await LoadIasPhysicsPackageAsync(paths[0]);
+			else if (IasModExportService.LooksLikeOrdinaryPatchMod(paths[0]))
+			{
+				var answer = MessageBox.Show(
+					$"检测到普通 HD2 补丁 Mod：{Path.GetFileName(paths[0])}\n\n是否立即转换为 IAS 2.0 Mod？",
+					"普通 Mod 转 IAS",
+					MessageBoxButton.YesNo,
+					MessageBoxImage.Question);
+				if (answer == MessageBoxResult.Yes)
+					await ConvertPatchModToIasAsync(paths[0]);
+			}
 			else if (Directory.Exists(paths[0]) && !ModelImportSession.IsSupportedInput(paths[0]))
 			{
 				var added = AddPathsToBatchQueue(paths);

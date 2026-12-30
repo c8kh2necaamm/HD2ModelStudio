@@ -1,5 +1,9 @@
+using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.Loader;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using HD2SourceMigration.IasPackaging;
 
 namespace HD2ModelStudio.Core;
@@ -259,14 +263,344 @@ public sealed class IasModExportService
 				Errors: errors);
 		}
 
-		var outputRoot = Path.GetFullPath(options.OutputDirectory);
+		return await FinalizeIasOutputAsync(
+			options.OutputDirectory,
+			options.GameDataDirectory,
+			generatorDir,
+			safeName,
+			step1.MainModZip,
+			step1.CompanionZip,
+			stageDir,
+			warnings,
+			errors,
+			options.BodyName,
+			bodyArchive,
+			options.HelmetName,
+			helmetArchive,
+			options.HeadScale,
+			options.IrisScale,
+			options.DisableEyeDilation,
+			options.ForceOpaqueEyeMaterials,
+			progress,
+			ct).ConfigureAwait(false);
+	}
+
+	public static bool LooksLikeOrdinaryPatchMod(string path)
+	{
+		if (string.IsNullOrWhiteSpace(path))
+			return false;
+
+		try
+		{
+			if (Directory.Exists(path))
+			{
+				var metaMode = TryReadEmbeddedModeFromDirectory(path);
+				if (string.Equals(metaMode, "ias", StringComparison.OrdinalIgnoreCase))
+					return false;
+				if (string.Equals(metaMode, "ordinary", StringComparison.OrdinalIgnoreCase))
+					return FindPatchDirectory(path) is not null;
+
+				if (DirectoryContainsIasManifest(path))
+					return false;
+
+				return FindPatchDirectory(path) is not null;
+			}
+
+			if (File.Exists(path) && path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+			{
+				using var archive = ZipFile.OpenRead(path);
+				var metaEntry = archive.GetEntry(SessionExportRecord.EmbeddedMetadataFileName);
+				if (metaEntry is not null)
+				{
+					using var stream = metaEntry.Open();
+					using var doc = JsonDocument.Parse(stream);
+					var mode = doc.RootElement.TryGetProperty("mode", out var modeProp) ? modeProp.GetString() : null;
+					if (string.Equals(mode, "ias", StringComparison.OrdinalIgnoreCase))
+						return false;
+					if (string.Equals(mode, "ordinary", StringComparison.OrdinalIgnoreCase))
+						return archive.Entries.Any(e => e.Name.Contains(".patch_", StringComparison.OrdinalIgnoreCase));
+				}
+
+				bool hasManifest = archive.Entries.Any(e =>
+					string.Equals(e.Name, "manifest.json", StringComparison.OrdinalIgnoreCase)
+					|| string.Equals(e.Name, "authored_manifest.json", StringComparison.OrdinalIgnoreCase));
+				if (hasManifest)
+					return false;
+
+				return archive.Entries.Any(e => e.Name.Contains(".patch_", StringComparison.OrdinalIgnoreCase));
+			}
+		}
+		catch
+		{
+			return false;
+		}
+
+		return false;
+	}
+
+	private static string? TryReadEmbeddedModeFromDirectory(string dirPath)
+	{
+		try
+		{
+			var metaPath = Path.Combine(dirPath, SessionExportRecord.EmbeddedMetadataFileName);
+			if (!File.Exists(metaPath))
+				return null;
+			using var doc = JsonDocument.Parse(File.ReadAllText(metaPath));
+			return doc.RootElement.TryGetProperty("mode", out var modeProp) ? modeProp.GetString() : null;
+		}
+		catch
+		{
+			return null;
+		}
+	}
+
+	private static bool DirectoryContainsIasManifest(string dirPath)
+	{
+		var candidateDirs = new List<string> { dirPath };
+		candidateDirs.AddRange(Directory.EnumerateDirectories(dirPath, "*", SearchOption.TopDirectoryOnly));
+		return candidateDirs.Any(dir =>
+			File.Exists(Path.Combine(dir, "manifest.json"))
+			|| File.Exists(Path.Combine(dir, "authored_manifest.json")));
+	}
+
+	private static string? FindPatchDirectory(string rootDir)
+	{
+		if (Directory.EnumerateFiles(rootDir, "*.patch_*", SearchOption.TopDirectoryOnly).Any())
+			return rootDir;
+
+		foreach (var dir in Directory.EnumerateDirectories(rootDir, "*", SearchOption.AllDirectories))
+		{
+			if (Directory.EnumerateFiles(dir, "*.patch_*", SearchOption.TopDirectoryOnly).Any())
+				return dir;
+		}
+
+		return null;
+	}
+
+	private static string ResolvePatchModDirectory(string inputPath, IProgress<string>? progress, CancellationToken ct)
+	{
+		var fullPath = Path.GetFullPath(inputPath);
+		if (Directory.Exists(fullPath))
+		{
+			return FindPatchDirectory(fullPath)
+				?? throw new InvalidDataException($"在目录中未找到 *.patch_* 补丁文件：{fullPath}");
+		}
+
+		if (!File.Exists(fullPath))
+			throw new FileNotFoundException($"找不到普通 Mod 文件：{fullPath}");
+
+		if (ExternalArchiveStaging.IsExternalArchive(fullPath))
+		{
+			progress?.Report($"正在解压普通 Mod：{Path.GetFileName(fullPath)}...");
+			var extracted = ExternalArchiveStaging.EnsureExtractedDirectory(fullPath);
+			var extractDir = Directory.Exists(extracted) ? extracted : Path.GetDirectoryName(extracted) ?? extracted;
+			return FindPatchDirectory(extractDir)
+				?? throw new InvalidDataException($"在压缩包中未找到 *.patch_* 补丁文件：{Path.GetFileName(fullPath)}");
+		}
+
+		if (fullPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+		{
+			var info = new FileInfo(fullPath);
+			var fingerprint = $"{fullPath}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
+			var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint)))[..12].ToLowerInvariant();
+			var baseName = ExportNameFormatter.SanitizeFileName(ExportNameFormatter.GetOriginalSourceName(fullPath), "patch_mod");
+			var extractRoot = Path.Combine(PortablePaths.TempRoot, "patch_extract", $"{baseName}_{hash}");
+			var doneMarker = extractRoot + ".done";
+
+			if (!File.Exists(doneMarker) || !Directory.Exists(extractRoot))
+			{
+				if (Directory.Exists(extractRoot))
+				{
+					try { Directory.Delete(extractRoot, recursive: true); } catch { }
+				}
+
+				Directory.CreateDirectory(extractRoot);
+				var rootFull = Path.GetFullPath(extractRoot);
+				var rootPrefix = rootFull.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+					+ Path.DirectorySeparatorChar;
+				try
+				{
+					progress?.Report($"正在解压普通 Mod：{Path.GetFileName(fullPath)}...");
+					using var archive = ZipFile.OpenRead(fullPath);
+					foreach (var entry in archive.Entries)
+					{
+						ct.ThrowIfCancellationRequested();
+						if (string.IsNullOrEmpty(entry.Name))
+							continue;
+						var normalizedKey = entry.FullName.Replace('\\', Path.DirectorySeparatorChar)
+							.Replace('/', Path.DirectorySeparatorChar)
+							.TrimStart(Path.DirectorySeparatorChar);
+						var targetPath = Path.GetFullPath(Path.Combine(rootFull, normalizedKey));
+						if (!targetPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+							throw new InvalidDataException($"压缩包内包含越界路径：{entry.FullName}");
+						var targetDir = Path.GetDirectoryName(targetPath);
+						if (!string.IsNullOrWhiteSpace(targetDir))
+							Directory.CreateDirectory(targetDir);
+						entry.ExtractToFile(targetPath, overwrite: true);
+					}
+					File.WriteAllText(doneMarker, "ok");
+				}
+				catch
+				{
+					try { if (File.Exists(doneMarker)) File.Delete(doneMarker); } catch { }
+					try { Directory.Delete(extractRoot, recursive: true); } catch { }
+					throw;
+				}
+			}
+
+			return FindPatchDirectory(extractRoot)
+				?? throw new InvalidDataException($"在压缩包中未找到 *.patch_* 补丁文件：{Path.GetFileName(fullPath)}");
+		}
+
+		throw new InvalidDataException($"不支持的普通 Mod 格式：{Path.GetFileName(fullPath)}（请选择 .zip / .rar / .7z 或含 *.patch_* 的目录）。");
+	}
+
+	public async Task<IasModExportOutcome> ConvertPatchModAsync(
+		string inputPath,
+		string outputDirectory,
+		string gameDataDirectory,
+		string? modName = null,
+		IasRigGender rigGender = IasRigGender.Female,
+		bool withIasPhysics = true,
+		bool autoIasPhysics = false,
+		string? customGeneratorDirectory = null,
+		string? customAqSdkDirectory = null,
+		IProgress<string>? progress = null,
+		CancellationToken ct = default)
+	{
+		var generatorDir = string.IsNullOrWhiteSpace(customGeneratorDirectory)
+			? PortablePaths.IasGeneratorRoot
+			: customGeneratorDirectory;
+		var aqSdkDir = string.IsNullOrWhiteSpace(customAqSdkDirectory)
+			? PortablePaths.AqSdkRoot
+			: customAqSdkDirectory;
+
+		string patchDir;
+		try
+		{
+			patchDir = await Task.Run(() => ResolvePatchModDirectory(inputPath, progress, ct), ct).ConfigureAwait(false);
+		}
+		catch (OperationCanceledException)
+		{
+			throw;
+		}
+		catch (Exception ex)
+		{
+			return new IasModExportOutcome(
+				IsSuccess: false,
+				SinglePatchZip: null,
+				MainModZip: null,
+				CompanionZip: null,
+				PreviewStageDirectory: null,
+				UsedSinglePatchMode: false,
+				Warnings: [],
+				Errors: [ex.Message]);
+		}
+
+		var patchFiles = Directory.EnumerateFiles(patchDir, "*.patch_*", SearchOption.TopDirectoryOnly).ToArray();
+		if (Directory.Exists(aqSdkDir))
+		{
+			try
+			{
+				var targetArchives = await IasPackagingService.ReadPatchTargetArchivesAsync(patchFiles, aqSdkDir, ct).ConfigureAwait(false);
+				if (targetArchives.Count > 0)
+					progress?.Report($"识别到普通 Mod 替换目标：{string.Join(", ", targetArchives)}");
+			}
+			catch
+			{
+				// 目标读取仅作提示，实际校验交由 ConvertPatchModAsync 执行
+			}
+		}
+
+		var rawName = string.IsNullOrWhiteSpace(modName)
+			? ExportNameFormatter.GetOriginalSourceName(inputPath)
+			: modName;
+		var safeName = ExportNameFormatter.BuildIasName(rawName);
+		Directory.CreateDirectory(PortablePaths.TempRoot);
+		var stageDir = Path.Combine(
+			PortablePaths.TempRoot,
+			$"ias_patch_stage_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..6]}");
+
+		var pkgOptions = new IasPackagingOptions(stageDir, gameDataDirectory)
+		{
+			Name = safeName,
+			RigGender = rigGender,
+			WithIasPhys = withIasPhysics,
+			AutoIasPhysics = withIasPhysics && autoIasPhysics,
+			GeneratorDirectory = generatorDir,
+			AqSdkDirectory = aqSdkDir,
+			BoneHashPath = File.Exists(PortablePaths.BoneHashPath) ? PortablePaths.BoneHashPath : null,
+		};
+
+		var service = new IasPackagingService();
+		var step1 = await service.ConvertPatchModAsync(patchDir, pkgOptions, progress, ct).ConfigureAwait(false);
+		var warnings = step1.Warnings.ToList();
+		var errors = step1.Errors.ToList();
+
+		if (!step1.IsSuccess || string.IsNullOrWhiteSpace(step1.MainModZip) || string.IsNullOrWhiteSpace(step1.CompanionZip))
+		{
+			return new IasModExportOutcome(
+				IsSuccess: false,
+				SinglePatchZip: null,
+				MainModZip: step1.MainModZip,
+				CompanionZip: step1.CompanionZip,
+				PreviewStageDirectory: null,
+				UsedSinglePatchMode: false,
+				Warnings: warnings,
+				Errors: errors);
+		}
+
+		return await FinalizeIasOutputAsync(
+			outputDirectory,
+			gameDataDirectory,
+			generatorDir,
+			safeName,
+			step1.MainModZip,
+			step1.CompanionZip,
+			stageDir,
+			warnings,
+			errors,
+			baseArmorName: null,
+			bodyArchive: null,
+			baseHelmetName: null,
+			helmetArchive: null,
+			headScale: 8.0 / 7.0,
+			irisScale: 1.0,
+			disableEyeDilation: false,
+			forceOpaqueEyeMaterials: false,
+			progress,
+			ct).ConfigureAwait(false);
+	}
+
+	private static async Task<IasModExportOutcome> FinalizeIasOutputAsync(
+		string outputDirectory,
+		string gameDataDirectory,
+		string generatorDir,
+		string safeName,
+		string mainModZip,
+		string companionZip,
+		string stageDir,
+		List<string> warnings,
+		List<string> errors,
+		string? baseArmorName,
+		string? bodyArchive,
+		string? baseHelmetName,
+		string? helmetArchive,
+		double headScale,
+		double irisScale,
+		bool disableEyeDilation,
+		bool forceOpaqueEyeMaterials,
+		IProgress<string>? progress,
+		CancellationToken ct)
+	{
+		var outputRoot = Path.GetFullPath(outputDirectory);
 		Directory.CreateDirectory(outputRoot);
 
 		var converterDll = PortableRuntimeManager.ResolvePatchConverterDll(generatorDir);
 		if (converterDll is not null)
 		{
 			var outputPatchZip = Path.Combine(outputRoot, $"{safeName}.zip");
-			var gameDataFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(options.GameDataDirectory));
+			var gameDataFull = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameDataDirectory));
 			var gameRoot = Directory.GetParent(gameDataFull)?.FullName ?? gameDataFull;
 
 			try
@@ -275,8 +609,8 @@ public sealed class IasModExportService
 				await ConvertToOfficialSinglePatchAsync(
 					converterDll,
 					gameRoot,
-					step1.MainModZip,
-					step1.CompanionZip,
+					mainModZip,
+					companionZip,
 					outputPatchZip,
 					progress,
 					ct).ConfigureAwait(false);
@@ -286,21 +620,21 @@ public sealed class IasModExportService
 					SessionExportRecord.WriteMetadataToZip(
 						outputPatchZip,
 						mode: "ias",
-						baseArmor: options.BodyName,
+						baseArmor: baseArmorName,
 						baseArmorArchive: bodyArchive,
-						baseHelmet: options.HelmetName,
+						baseHelmet: baseHelmetName,
 						baseHelmetArchive: helmetArchive,
-						headScale: options.HeadScale,
-						irisScale: options.IrisScale,
-						disableEyeDilation: options.DisableEyeDilation,
-						forceOpaqueEyeMaterials: options.ForceOpaqueEyeMaterials,
+						headScale: headScale,
+						irisScale: irisScale,
+						disableEyeDilation: disableEyeDilation,
+						forceOpaqueEyeMaterials: forceOpaqueEyeMaterials,
 						progress);
 					progress?.Report($"IAS 2.0 单包封装完成：{outputPatchZip}");
 					return new IasModExportOutcome(
 						IsSuccess: true,
 						SinglePatchZip: outputPatchZip,
-						MainModZip: step1.MainModZip,
-						CompanionZip: step1.CompanionZip,
+						MainModZip: mainModZip,
+						CompanionZip: companionZip,
 						PreviewStageDirectory: stageDir,
 						UsedSinglePatchMode: true,
 						Warnings: warnings,
@@ -323,13 +657,12 @@ public sealed class IasModExportService
 			warnings.Add("当前便携目录缺少官方 IAS 2.0 单包转换器（HD2综合护甲系统.dll），已回退导出双包。请在顶部「依赖管理」点击重新下载 IAS Generator，即可直接输出新版单包 (.zip)。");
 		}
 
-		// 回退：把临时目录里的双包复制到用户输出目录，避免白跑一次转换
 		var fallbackDir = Path.Combine(outputRoot, $"{safeName}_IAS_{DateTime.Now:yyyyMMdd_HHmmss}");
 		Directory.CreateDirectory(fallbackDir);
-		var copiedMain = Path.Combine(fallbackDir, Path.GetFileName(step1.MainModZip));
-		var copiedCompanion = Path.Combine(fallbackDir, Path.GetFileName(step1.CompanionZip));
-		File.Copy(step1.MainModZip, copiedMain, overwrite: true);
-		File.Copy(step1.CompanionZip, copiedCompanion, overwrite: true);
+		var copiedMain = Path.Combine(fallbackDir, Path.GetFileName(mainModZip));
+		var copiedCompanion = Path.Combine(fallbackDir, Path.GetFileName(companionZip));
+		File.Copy(mainModZip, copiedMain, overwrite: true);
+		File.Copy(companionZip, copiedCompanion, overwrite: true);
 
 		return new IasModExportOutcome(
 			IsSuccess: true,

@@ -691,6 +691,13 @@
                                         <Button Grid.Column="1" Content="{Binding BatchRetryButtonText}" Style="{StaticResource StudioButton}" Click="OnBatchRetryIasClick" IsEnabled="{Binding CanBatchRetry}" Margin="0,0,6,0" />
                                         <Button Grid.Column="2" Content="取消" Style="{StaticResource StudioButton}" Click="OnCancelExportClick" IsEnabled="{Binding CanCancelExport}" />
                                     </Grid>
+
+                                    <Button Content="普通 Mod 转 IAS..."
+                                            Style="{StaticResource StudioButton}"
+                                            Click="OnConvertPatchToIasClick"
+                                            IsEnabled="{Binding IsNotBusy}"
+                                            ToolTip="将已有的普通 HD2 护甲/头盔补丁 Mod（.zip / .rar / .7z）转换为 IAS 2.0 Mod（无需 texconv 或 L4D2 目录）"
+                                            Margin="0,8,0,0" />
                                 </StackPanel>
                             </ScrollViewer>
                         </TabItem>
