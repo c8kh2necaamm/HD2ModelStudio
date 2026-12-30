@@ -14,7 +14,6 @@ namespace HD2ModelStudio.Core;
 public static class ExternalArchiveStaging
 {
 	private static readonly object ExtractLock = new();
-	private const string DoneMarkerName = ".extract_done";
 
 	public static bool IsExternalArchive(string? path)
 	{
@@ -45,9 +44,9 @@ public static class ExternalArchiveStaging
 			var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint)))[..12].ToLowerInvariant();
 			var baseName = ExportNameFormatter.SanitizeFileName(ExportNameFormatter.GetOriginalSourceName(fullPath), "archive");
 			var extractRoot = Path.Combine(PortablePaths.TempRoot, "archive_extract", $"{baseName}_{hash}");
-			var doneMarker = Path.Combine(extractRoot, DoneMarkerName);
+			var doneMarker = extractRoot + ".done";
 
-			if (!File.Exists(doneMarker))
+			if (!File.Exists(doneMarker) || !Directory.Exists(extractRoot))
 			{
 				if (Directory.Exists(extractRoot))
 				{
@@ -55,17 +54,31 @@ public static class ExternalArchiveStaging
 				}
 
 				Directory.CreateDirectory(extractRoot);
+				var rootFull = Path.GetFullPath(extractRoot);
+				var rootPrefix = rootFull.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+					+ Path.DirectorySeparatorChar;
 				try
 				{
 					using var archive = ArchiveFactory.OpenArchive(fullPath);
 					foreach (var entry in archive.Entries)
 					{
-						if (entry.IsDirectory)
+						if (entry.IsDirectory || string.IsNullOrWhiteSpace(entry.Key))
 							continue;
 
-						entry.WriteToDirectory(extractRoot, new ExtractionOptions
+						var normalizedKey = entry.Key.Replace('\\', Path.DirectorySeparatorChar)
+							.Replace('/', Path.DirectorySeparatorChar)
+							.TrimStart(Path.DirectorySeparatorChar);
+						var targetPath = Path.GetFullPath(Path.Combine(rootFull, normalizedKey));
+						if (!targetPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+							throw new InvalidDataException($"压缩包内包含越界路径：{entry.Key}");
+
+						var targetDir = Path.GetDirectoryName(targetPath);
+						if (!string.IsNullOrWhiteSpace(targetDir))
+							Directory.CreateDirectory(targetDir);
+
+						entry.WriteToFile(targetPath, new ExtractionOptions
 						{
-							ExtractFullPath = true,
+							ExtractFullPath = false,
 							Overwrite = true,
 						});
 					}
@@ -74,6 +87,7 @@ public static class ExternalArchiveStaging
 				}
 				catch (Exception ex)
 				{
+					try { if (File.Exists(doneMarker)) File.Delete(doneMarker); } catch { }
 					try { Directory.Delete(extractRoot, recursive: true); } catch { }
 					throw new InvalidDataException($"无法解压 {Path.GetFileName(fullPath)}：{ex.Message}（暂不支持加密压缩包）。", ex);
 				}
@@ -100,9 +114,7 @@ public static class ExternalArchiveStaging
 
 		// 若包内只有一个顶层文件夹且直接包含散装 PMX / GMod，则直接定位到该子目录
 		var subDirs = Directory.GetDirectories(extractRoot);
-		var topFiles = Directory.GetFiles(extractRoot)
-			.Where(f => !string.Equals(Path.GetFileName(f), DoneMarkerName, StringComparison.OrdinalIgnoreCase))
-			.ToArray();
+		var topFiles = Directory.GetFiles(extractRoot);
 
 		if (topFiles.Length == 0 && subDirs.Length == 1)
 		{
@@ -116,7 +128,6 @@ public static class ExternalArchiveStaging
 
 		// 若解压后只有一个可直接导入的源文件（如嵌套的 .pmx.zip / .zip / .vpk / .gma / .glb），直接返回该文件
 		var supportedFiles = Directory.EnumerateFiles(extractRoot, "*", SearchOption.AllDirectories)
-			.Where(f => !string.Equals(Path.GetFileName(f), DoneMarkerName, StringComparison.OrdinalIgnoreCase))
 			.Where(SourceAssetArchive.IsSupportedPath)
 			.ToArray();
 		if (supportedFiles.Length == 1)

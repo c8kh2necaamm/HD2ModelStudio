@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.35
+- 修复打开 `.rar` / `.7z` 压缩包时的格式显示与判断（`MainWindow.xaml.cs`）：按解压后的实际路径识别 `DescribeSourceFormat` 和 `isEmbedded`（散装 PMX 目录直接显示 `PMX`），并跳过无用的附属材质 VPK 检查。
+- 完善 `ExternalArchiveStaging.cs` 边界处理：将 `.done` 缓存标记文件移至解压目录外（`extractRoot + ".done"`），避免混入暂存 `.zip`；补充解压条目路径防越界校验。
+- 清理遗留源模型预览死代码：移除未调用的 `ModelImportSession.LoadPreviewAsync` 及其专属未引用辅助方法（净删 780+ 行，保留仍被参考模型使用的 `PreviewMeshPart` / `PreviewModelData`）。
+
 ## v0.3.34
 - 支持直接拖入与导入 `.rar` / `.7z` 压缩包（`ExternalArchiveStaging`）：引入 MIT 协议纯托管库 `SharpCompress` `0.50.12`，按文件指纹自动解压到 `data\temp\archive_extract\`（退出软件时统一清理）；已接入主窗口拖放、源模型文件选择器（`SourceModelFileFilter`）、预览、普通/IAS 导出及批量目录扫描，并保留原包名用于导出命名（暂不支持加密压缩包）。
 

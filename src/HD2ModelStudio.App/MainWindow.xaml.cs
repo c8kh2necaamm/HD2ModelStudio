@@ -195,14 +195,21 @@ public partial class MainWindow : Window
 		try
 		{
 			var fullPath = Path.GetFullPath(sourcePath);
-			var isEmbedded = !Directory.Exists(fullPath) && SourceAssetArchive.IsEmbeddedCharacterPath(fullPath);
-			var (format, stems, displayName, autoMaterials) = await Task.Run(() =>
+			var (format, stems, displayName, autoMaterials, isEmbedded) = await Task.Run(() =>
 			{
-				var fmt = Directory.Exists(fullPath) ? "GMod" : SourceAssetArchive.DescribeSourceFormat(fullPath);
+				var inspectedPath = ExternalArchiveStaging.IsExternalArchive(fullPath)
+					? ExternalArchiveStaging.EnsureExtractedDirectory(fullPath)
+					: fullPath;
+				var embedded = !Directory.Exists(inspectedPath) && SourceAssetArchive.IsEmbeddedCharacterPath(inspectedPath);
+				var fmt = Directory.Exists(inspectedPath)
+					? (PmxLooseSourceStaging.DirectoryContainsLoosePmx(inspectedPath) ? "PMX" : "GMod")
+					: SourceAssetArchive.DescribeSourceFormat(inspectedPath);
 				var list = ModelImportSession.EnumerateAvailableModels(fullPath);
 				var name = OrdinaryModExportService.GetOriginalSourceName(fullPath);
-				var mats = isEmbedded ? Array.Empty<string>() : (explicitMaterialVpks is { Count: > 0 } ? explicitMaterialVpks.ToArray() : SourceMaterialAutoDetector.DetectCompanionMaterialVpks(fullPath).ToArray());
-				return (fmt, list, name, mats);
+				var mats = embedded || ExternalArchiveStaging.IsExternalArchive(fullPath)
+					? Array.Empty<string>()
+					: (explicitMaterialVpks is { Count: > 0 } ? explicitMaterialVpks.ToArray() : SourceMaterialAutoDetector.DetectCompanionMaterialVpks(fullPath).ToArray());
+				return (fmt, list, name, mats, embedded);
 			});
 
 			vm.CurrentSourcePath = fullPath;
