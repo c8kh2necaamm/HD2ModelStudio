@@ -115,7 +115,7 @@ public partial class MainWindow
 
 		if (!hasClip)
 		{
-			RegionStatusText.Text = "打开 IAS 包后可圈选布料调整物理（需原 PMX 重生成）";
+			RegionStatusText.Text = "打开 IAS 包后可圈选布料调整物理（需原源模型重生成）";
 		}
 		else if (hasCandidate)
 		{
@@ -131,11 +131,11 @@ public partial class MainWindow
 		}
 		else if (IsPmxSourceCandidate(regionSourceModelPath))
 		{
-			RegionStatusText.Text = $"请在左侧「绑定姿势」视口点选或框选布料 · 已关联 PMX：{System.IO.Path.GetFileName(regionSourceModelPath)}";
+			RegionStatusText.Text = $"请在左侧「绑定姿势」视口点选或框选布料 · 已关联源模型：{System.IO.Path.GetFileName(regionSourceModelPath)}";
 		}
 		else
 		{
-			RegionStatusText.Text = "请在左侧「绑定姿势」视口点选或框选布料 · 生成预览时将提示选择原始 PMX";
+			RegionStatusText.Text = "请在左侧「绑定姿势」视口点选或框选布料 · 生成预览时将提示选择原始模型";
 		}
 	}
 
@@ -443,8 +443,8 @@ public partial class MainWindow
 		{
 			var dlg = new Microsoft.Win32.OpenFileDialog
 			{
-				Title = "选择该角色对应的原始 PMX 模型（或含 PMX 的压缩包）",
-				Filter = "PMX / 模型压缩包 (*.pmx;*.zip;*.rar;*.7z)|*.pmx;*.zip;*.rar;*.7z|所有文件 (*.*)|*.*"
+				Title = "选择该角色对应的原始模型（PMX / GLB / FBX / VRM / UnityPackage 或压缩包）",
+				Filter = "支持的源模型 (*.pmx;*.glb;*.fbx;*.vrm;*.unitypackage;*.zip;*.rar;*.7z)|*.pmx;*.glb;*.fbx;*.vrm;*.unitypackage;*.zip;*.rar;*.7z|所有文件 (*.*)|*.*"
 			};
 			if (dlg.ShowDialog(this) != true)
 				return;
@@ -599,20 +599,22 @@ public partial class MainWindow
 		if (!File.Exists(path)) return false;
 		var ext = System.IO.Path.GetExtension(path);
 		if (ext.Equals(".vpk", StringComparison.OrdinalIgnoreCase)
-			|| ext.Equals(".gma", StringComparison.OrdinalIgnoreCase)
+			|| ext.Equals(".gma", StringComparison.OrdinalIgnoreCase))
+			return false;
+		if (ext.Equals(".pmx", StringComparison.OrdinalIgnoreCase)
 			|| ext.Equals(".glb", StringComparison.OrdinalIgnoreCase)
 			|| ext.Equals(".fbx", StringComparison.OrdinalIgnoreCase)
 			|| ext.Equals(".vrm", StringComparison.OrdinalIgnoreCase)
 			|| ext.Equals(".unitypackage", StringComparison.OrdinalIgnoreCase))
-			return false;
-		if (ext.Equals(".pmx", StringComparison.OrdinalIgnoreCase))
 			return true;
 		if (ExternalArchiveStaging.IsExternalArchive(path))
 		{
 			try
 			{
 				var extracted = ExternalArchiveStaging.EnsureExtractedDirectory(path);
-				return PmxLooseSourceStaging.DirectoryContainsLoosePmx(extracted);
+				return PmxLooseSourceStaging.DirectoryContainsLoosePmx(extracted)
+					|| Directory.EnumerateFiles(extracted, "*.*", SearchOption.AllDirectories)
+						.Any(f => System.IO.Path.GetExtension(f).ToLowerInvariant() is ".glb" or ".fbx" or ".vrm" or ".unitypackage");
 			}
 			catch
 			{
@@ -622,7 +624,12 @@ public partial class MainWindow
 		try
 		{
 			var fmt = SourceAssetArchive.DescribeSourceFormat(path);
-			return fmt.Contains("PMX", StringComparison.OrdinalIgnoreCase);
+			return fmt.Contains("PMX", StringComparison.OrdinalIgnoreCase)
+				|| fmt.Contains("GLB", StringComparison.OrdinalIgnoreCase)
+				|| fmt.Contains("FBX", StringComparison.OrdinalIgnoreCase)
+				|| fmt.Contains("VRM", StringComparison.OrdinalIgnoreCase)
+				|| fmt.Contains("VRChat", StringComparison.OrdinalIgnoreCase)
+				|| fmt.Contains("Unity", StringComparison.OrdinalIgnoreCase);
 		}
 		catch
 		{
