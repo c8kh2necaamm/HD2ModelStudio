@@ -11,6 +11,7 @@ public static partial class ExportNameFormatter
 	public const string IasDefaultName = "HD2_IAS_Model";
 	public const string MergedSuffix = "_merged";
 	public const string IasSuffix = "_IAS";
+	public const string PatchToIasSuffix = "_P2IAS";
 
 	/// <summary>
 	/// 构建普通 Mod 最终导出名：基础名 → 护甲型号（可选） → _merged（开启头身合并时）。
@@ -46,6 +47,17 @@ public static partial class ExportNameFormatter
 		var result = SanitizeFileName(baseModName, IasDefaultName);
 		if (!result.EndsWith(IasSuffix, StringComparison.OrdinalIgnoreCase))
 			result = $"{result}{IasSuffix}";
+		return result;
+	}
+
+	/// <summary>
+	/// 构建普通 Mod 转 IAS 2.0 的导出名：基础名 → _P2IAS（不再追加 _IAS）。
+	/// </summary>
+	public static string BuildPatchToIasName(string? baseModName)
+	{
+		var result = SanitizeFileName(baseModName, IasDefaultName);
+		if (!result.EndsWith(PatchToIasSuffix, StringComparison.OrdinalIgnoreCase))
+			result = $"{result}{PatchToIasSuffix}";
 		return result;
 	}
 

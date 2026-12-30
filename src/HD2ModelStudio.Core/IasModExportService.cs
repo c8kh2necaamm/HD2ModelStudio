@@ -515,7 +515,7 @@ public sealed class IasModExportService
 		var rawName = string.IsNullOrWhiteSpace(modName)
 			? ExportNameFormatter.GetOriginalSourceName(inputPath)
 			: modName;
-		var safeName = ExportNameFormatter.BuildIasName(rawName);
+		var safeName = ExportNameFormatter.BuildPatchToIasName(rawName);
 		Directory.CreateDirectory(PortablePaths.TempRoot);
 		var stageDir = Path.Combine(
 			PortablePaths.TempRoot,

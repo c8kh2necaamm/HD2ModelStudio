@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.3.37
+- 调整「普通 Mod 转 IAS 2.0」导出命名后缀（`ExportNameFormatter.BuildPatchToIasName` / `IasModExportService.ConvertPatchModAsync`）：改为 `<原名>_P2IAS.zip`（不再追加 `_IAS`），避免与源模型直出的 `_IAS.zip` 混淆或重名覆盖。
+
 ## v0.3.36
 - 新增「普通 Mod 转 IAS...」功能（`IasModExportService.ConvertPatchModAsync` / `MainWindow`）：支持将已有的普通 HD2 护甲/头盔补丁 Mod（`.zip` / `.rar` / `.7z` 或含 `*.patch_*` 的目录）转换为 IAS 2.0 单包（缺少官方转换器时自动回退双包），转换完成后自动加入已导出列表并加载 3D 预览。
 - 复用现有依赖定位与封装流程：仅需便携 Python、`HD2SDK-AQ-Edition`、`IAS Generator` 与有效游戏 `data\` 目录，不依赖 `texconv.exe` 或 `L4D2` 目录。
