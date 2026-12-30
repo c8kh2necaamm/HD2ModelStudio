@@ -266,8 +266,7 @@ public partial class MainWindow : Window
 	{
 		if (!string.IsNullOrWhiteSpace(bindRegionSourcePath))
 		{
-			regionBaselineClip = null;
-			regionBaselineTextures = null;
+			ClearRegionBaseline();
 			regionCandidateZip = null;
 			regionSourceModelPath = IsPmxSourceCandidate(bindRegionSourcePath)
 				? bindRegionSourcePath
@@ -275,8 +274,7 @@ public partial class MainWindow : Window
 		}
 		else if (!keepRegionSource)
 		{
-			regionBaselineClip = null;
-			regionBaselineTextures = null;
+			ClearRegionBaseline();
 			regionCandidateZip = null;
 			regionSourceModelPath = null;
 		}
@@ -403,6 +401,29 @@ public partial class MainWindow : Window
 
 			ct.ThrowIfCancellationRequested();
 			if (physicsPending != work) return;
+
+			// Keep the left-side baseline comparison on the exact same motion as the candidate preview.
+			if (regionCandidateZip is not null && regionBaselinePart is not null
+				&& (regionBaselineClip is null || regionBaselineMotionIndex != motionIndex))
+			{
+				var baselinePart = regionBaselinePart;
+				PhysicsLoadingMessage.Text = "正在同步计算左侧原包动作...";
+				var baselineResult = await Task.Run(
+					() => IasStandardConverter.TestPhysicsAsync(
+						baselinePart,
+						motionIndex,
+						gameZip,
+						ct,
+						optimize: false,
+						fill: false,
+						gameData: gameData,
+						progress: progress),
+					ct);
+				ct.ThrowIfCancellationRequested();
+				if (physicsPending != work) return;
+				regionBaselineClip = baselineResult;
+				regionBaselineMotionIndex = motionIndex;
+			}
 
 			clip = result;
 			InitRegionSelectionForCurrentClip(result);

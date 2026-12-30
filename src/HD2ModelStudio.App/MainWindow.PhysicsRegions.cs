@@ -25,7 +25,17 @@ public partial class MainWindow
 	private string? regionOriginalZipPath;
 	private IasPhysicsScene? regionBaselineClip;
 	private IasPreviewMaterials.TextureSet? regionBaselineTextures;
+	private IasPreviewPart? regionBaselinePart;
+	private int regionBaselineMotionIndex = -1;
 	private bool regionBoxDragging;
+
+	private void ClearRegionBaseline()
+	{
+		regionBaselineClip = null;
+		regionBaselineTextures = null;
+		regionBaselinePart = null;
+		regionBaselineMotionIndex = -1;
+	}
 	private Point regionBoxStart;
 	private Rectangle? regionMarquee;
 
@@ -48,8 +58,7 @@ public partial class MainWindow
 		{
 			pendingRegions.Clear();
 			regionSourceModelPath = null;
-			regionBaselineClip = null;
-			regionBaselineTextures = null;
+			ClearRegionBaseline();
 			UpdateRegionControls();
 			return;
 		}
@@ -60,8 +69,7 @@ public partial class MainWindow
 		// regionSourceModelPath is now set only by export auto-load or explicit user selection.
 		if (currentIasPackage is { } pkg && !string.Equals(pkg.SourcePath, regionCandidateZip, StringComparison.OrdinalIgnoreCase))
 		{
-			regionBaselineClip = null;
-			regionBaselineTextures = null;
+			ClearRegionBaseline();
 		}
 
 		_ = BuildRegionSelectionAsync(scene);
@@ -496,6 +504,8 @@ public partial class MainWindow
 			{
 				regionBaselineClip = clip;
 				regionBaselineTextures = textures;
+				regionBaselinePart = clip.Subject;
+				regionBaselineMotionIndex = Math.Max(0, Motion.SelectedIndex);
 			}
 			regionCandidateZip = candidateZip;
 			regionCandidateStageDir = tempOut;
@@ -548,8 +558,7 @@ public partial class MainWindow
 			regionOriginalZipPath = dlg.FileName;
 			regionCandidateZip = null;
 			regionCandidateStageDir = null;
-			regionBaselineClip = null;
-			regionBaselineTextures = null;
+			ClearRegionBaseline();
 			if (clip is not null)
 				UpdateViewportLabelsForCurrentClip(clip);
 			UpdateRegionControls();
@@ -570,8 +579,7 @@ public partial class MainWindow
 		var stageToClean = regionCandidateStageDir;
 		regionCandidateZip = null;
 		regionCandidateStageDir = null;
-		regionBaselineClip = null;
-		regionBaselineTextures = null;
+		ClearRegionBaseline();
 		UpdateRegionControls();
 		if (!string.IsNullOrWhiteSpace(backTo) && File.Exists(backTo))
 		{
