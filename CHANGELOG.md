@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.46
+- **同步上游 `HD2ModManager v1.2.1`**（`vendor/HD2ModManager/`，保留全部本地补丁）：12 个干净文件覆盖、3 个新增文件拷入、4 个本地补丁文件（`IasPackagingOptions.cs`、`IasPackagingService.cs`、`VpkExtractor.cs`、`AvatarPackage.cs`）0 冲突合并；无原生物理的 `VRM / GLB / FBX` 现可走 PMX 同款物理识别与生成，并自动过滤 VRChat / Unity 多模型包中的道具 FBX。
+- **放开 `IsPmxSourceCandidate` 多格式圈选物理校验**（`MainWindow.PhysicsRegions.cs`）：支持 `.glb` / `.fbx` / `.vrm` / `.unitypackage`（及对应压缩包）在导出自动载入时关联圈选物理，同步更新文件选择框筛选器与提示文案。
+- **修复左右对比预览左侧贴图缺失**（`MainWindow.PhysicsRegions.cs` / `MainWindow.xaml.cs`）：生成候选预览时同步保存原包 `regionBaselineTextures`，消除左侧「原来」视口回退为纯青色材质的问题。
+- **修复左右对比切换测试动作不同步**（`MainWindow.PhysicsRegions.cs` / `MainWindow.xaml.cs`）：记录 `regionBaselinePart` 与 `regionBaselineMotionIndex`，在候选预览态切换动作时同步重算左侧原包 `regionBaselineClip`，并提取 `ClearRegionBaseline()` 统一清理基线状态。
+
 ## v0.3.45
 - **修复左右对比渲染跨线程访问报错**（`MainWindow.xaml.cs`）：`DrawFrame` 内的 `RenderSide` 在 `Task.Run` 后台线程中改为复用 UI 线程预读的 `weights is not null`，不再直接读取 `ShowWeights.IsChecked`，消除「调用线程无法访问此对象，因为另一个线程拥有该对象。」。
 - **收紧圈选物理源模型自动关联规则**（`MainWindow.xaml.cs` / `MainWindow.PhysicsRegions.cs`）：仅在导出/重建并自动载入预览时关联当前 `vm.CurrentSourcePath`；同包刷新、生成候选预览与放弃预览时保留已关联（或手动选择过）的 PMX；手动打开/拖入其他 IAS 包或历史记录时清空关联与对比基线，未关联时统一提示「生成预览时将提示选择原始 PMX」。
