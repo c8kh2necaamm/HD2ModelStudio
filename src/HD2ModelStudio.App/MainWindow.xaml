@@ -103,10 +103,9 @@
                                         <StackPanel>
                                             <TextBlock Text="支持导入格式" Foreground="{StaticResource AccentGoldBrush}" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,5" />
                                             <TextBlock Text="• .vpk / .gma / GMod 散装目录（Source / L4D2）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
-                                            <TextBlock Text="• .pmx.zip / .zip（MMD / 模之屋角色包）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
-                                            <TextBlock Text="• .vrm / .fbx / .unitypackage（带骨骼人形）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
-                                            <TextBlock Text="• .glb（静态无骨骼 GLB 2.0，自动切片绑骨）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,5" />
-                                            <TextBlock Text="提示：优先选择带骨骼的格式（.vpk / .pmx.zip / .vrm / .fbx），关节与物理效果更佳。" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10.5" TextWrapping="Wrap" />
+                                            <TextBlock Text="• .pmx / 散装 PMX 目录（MMD / 模之屋）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
+                                            <TextBlock Text="• .vrm / .fbx / .unitypackage / .glb（人形或静态 GLB 2.0）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
+                                            <TextBlock Text="提示：PMX 及无原生物理的 VRM/FBX/VRChat/GLB 均支持自动布料物理、圈选调整与「高质量物理」开关。" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10.5" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
@@ -355,7 +354,7 @@
                                     <Button x:Name="ExportRegionsBtn" Content="导出成品" Style="{StaticResource StudioButton}" Height="26" Padding="9,2" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,5,4" Visibility="Collapsed" Click="OnExportRegionCandidateClick" />
                                     <Button x:Name="DiscardRegionsBtn" Content="放弃预览" Style="{StaticResource StudioButton}" Height="26" Padding="9,2" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,0,4" Visibility="Collapsed" Click="OnDiscardRegionCandidateClick" />
                                 </WrapPanel>
-                                <TextBlock x:Name="RegionStatusText" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" Text="打开 IAS 包后可圈选布料调整物理（需原 PMX 重生成）" />
+                                <TextBlock x:Name="RegionStatusText" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" Text="打开 IAS 包后可圈选布料调整物理（需原始模型重生成）" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -700,7 +699,7 @@
                                     <CheckBox Content="使用女性骨架 (Female，取消勾选则为 Male)" IsChecked="{Binding IasRigFemale}" Margin="0,0,0,8" />
                                     <CheckBox Content="启用 IAS 物理" IsChecked="{Binding IasWithPhysics}" Margin="0,0,0,8" />
                                     <CheckBox Content="自动生成物理链" IsChecked="{Binding IasAutoPhysics}" IsEnabled="{Binding IasWithPhysics}" Margin="0,0,0,8" />
-                                    <CheckBox Content="高质量物理（PMX，可能大幅掉帧）" IsChecked="{Binding IasFullPhysics}" IsEnabled="{Binding IasWithPhysics}" ToolTip="开启后 PMX 布料与身体逐节碰撞，防穿模最好但容易大幅掉帧；默认关闭使用轻量物理。" Margin="0,0,0,8" />
+                                    <CheckBox Content="高质量物理（可能大幅掉帧）" IsChecked="{Binding IasFullPhysics}" IsEnabled="{Binding IasWithPhysics}" ToolTip="适用于 PMX 以及无原生物理骨骼的 VRM / FBX / VRChat / GLB（对求生 VPK、GMod GMA 无效）。开启后布料与身体逐节碰撞，防穿模最好但可能大幅掉帧；默认关闭使用轻量物理。" Margin="0,0,0,8" />
                                     <CheckBox Content="应用 lilToon 二次元渲染（实验性）" IsChecked="{Binding IasEnableLilToon}" ToolTip="实验性功能：自动区分脸、皮肤、头发和衣服并应用新版 lilToon 光影与描边；需 Mod 管理器正确部署前置补丁 ee6b1ba7e22d71ed.patch_0，部分双面/多层模型可能出现闪烁或彩边，默认关闭，需要时再手动勾选。" Margin="0,0,0,10" />
 
                                     <TextBlock Text="{Binding IasExportNamePreview}"

@@ -115,7 +115,7 @@ public partial class MainWindow
 
 		if (!hasClip)
 		{
-			RegionStatusText.Text = "打开 IAS 包后可圈选布料调整物理（需原源模型重生成）";
+			RegionStatusText.Text = "打开 IAS 包后可圈选布料调整物理（需原始模型重生成）";
 		}
 		else if (hasCandidate)
 		{

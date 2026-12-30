@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.47
+- **更新文案与 `README.md`**（`MainWindow.xaml` / `MainWindow.PhysicsRegions.cs` / `README.md`）：
+  - `高质量物理` 复选框文案与 ToolTip 去掉仅限 PMX 的旧说明，对齐 `HD2ModManager v1.2.1`（适用于 PMX 及无原生物理骨骼的 VRM / FBX / VRChat / GLB）。
+  - 更新左栏「支持导入格式」说明并精简文案；修正「原始模型」错字。
+  - 将 `README.md` 同步到 `HD2ModManager v1.2.1` 与最新功能/发布包现状。
+
 ## v0.3.46
 - **同步上游 `HD2ModManager v1.2.1`**（`vendor/HD2ModManager/`，保留全部本地补丁）：12 个干净文件覆盖、3 个新增文件拷入、4 个本地补丁文件（`IasPackagingOptions.cs`、`IasPackagingService.cs`、`VpkExtractor.cs`、`AvatarPackage.cs`）0 冲突合并；无原生物理的 `VRM / GLB / FBX` 现可走 PMX 同款物理识别与生成，并自动过滤 VRChat / Unity 多模型包中的道具 FBX。
 - **放开 `IsPmxSourceCandidate` 多格式圈选物理校验**（`MainWindow.PhysicsRegions.cs`）：支持 `.glb` / `.fbx` / `.vrm` / `.unitypackage`（及对应压缩包）在导出自动载入时关联圈选物理，同步更新文件选择框筛选器与提示文案。
