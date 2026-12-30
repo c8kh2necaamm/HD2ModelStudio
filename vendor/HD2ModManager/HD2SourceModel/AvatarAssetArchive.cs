@@ -10,6 +10,8 @@ public sealed partial class AvatarAssetArchive : EmbeddedCharacterArchive
 	// A few exporter omissions can follow the owning node. Above one vertex in twenty,
 	// rigid fallback would replace a substantial portion of a mesh's authored deformation.
 	private const double MaxUnweightedVertexFraction = .05;
+	// Exporters can leave rounding noise just below zero. Anything further negative is damaged data.
+	private const float NegativeWeightNoise = 1e-6f;
 
 	private readonly SourceCharacter character;
 	private readonly Dictionary<string, SourceBaseImage> originals;
@@ -46,13 +48,41 @@ public sealed partial class AvatarAssetArchive : EmbeddedCharacterArchive
 		var entries = new Dictionary<string, MaterialEntry>(StringComparer.OrdinalIgnoreCase);
 		var images = new Dictionary<string, SourceBaseImage>(StringComparer.OrdinalIgnoreCase);
 		var materials = ReadMaterials(scene, path, package, geometry, prefix, entries, images, diagnostics);
+		var prefab = SelectPrefab(scene, path, package, diagnostics);
+		(geometry, var switches) = PrefabSwitches(prefab, geometry, materials, diagnostics);
+		var (springs, colliders) = PrefabPhysics(prefab, bones, diagnostics);
 		var parts = geometry.Parts.Select(p => new SourceBodyPart(p.BodyPart, [new(p.Model, p.VertexCount, p.VertexStart, [])])).ToArray();
 		var model = new SourceModelDocument(1, Path.GetFileNameWithoutExtension(path), 0, bones, parts, materials, diagnostics)
 		{
-			MaterialRefs = materials.Select(m => new SourceMaterialRef(m, "", 0)).ToArray()
+			MaterialRefs = materials.Select(m => new SourceMaterialRef(m, "", 0)).ToArray(),
+			VisibilityOptions = switches,
+			SpringChains = springs,
+			SpringColliders = colliders
 		};
 		if (hasSprings) diagnostics.Add(new("AVATAR_SPRINGS_UNMAPPED", "VRM 声明了弹簧骨，当前只转换人形蒙皮。"));
 		return new(path, new SourceCharacter(model, geometry, geometry.Vertices.Count, false) { HasAuthoredPhysics = hasSprings }, entries, images);
+	}
+
+	/// <summary>True for a skinned humanoid. Unreadable files stay candidates so their own error is reported.</summary>
+	internal static bool LooksLikeCharacter(string path, byte[] bytes, AvatarPackage package)
+	{
+		var roles = AvatarHumanoid.ReadRoles(path, bytes, package, out _);
+		if (roles.Count > 0) return true;
+		AssimpNative.Load();
+		using var context = new AssimpContext();
+		using var input = new MemoryStream(bytes, writable: false);
+		Scene scene;
+		try { scene = context.ImportFileFromStream(input, PostProcessSteps.None, "fbx"); }
+		catch (AssimpException) { return true; }
+		if (scene.RootNode is null || !scene.Meshes.Any(m => m.HasBones)) return false;
+		var names = new Stack<Node>([scene.RootNode]);
+		var found = new HashSet<string?>();
+		while (names.TryPop(out var node))
+		{
+			found.Add(AvatarHumanoid.Canonical(node.Name));
+			foreach (var child in node.Children) names.Push(child);
+		}
+		return found.Contains(SourceRigRecognition.Prefix + "L_Thigh") && found.Contains(SourceRigRecognition.Prefix + "R_Thigh");
 	}
 
 	private sealed record Joint(Node Node, int Parent, Matrix4x4 World, string? Role);
@@ -136,9 +166,9 @@ public sealed partial class AvatarAssetArchive : EmbeddedCharacterArchive
 				var normalMatrix = NormalMatrix(bind);
 				foreach (var weight in bone.VertexWeights)
 				{
-					if (!float.IsFinite(weight.Weight) || weight.Weight < 0 || (uint)weight.VertexID >= mesh.VertexCount)
+					if (!float.IsFinite(weight.Weight) || weight.Weight < -NegativeWeightNoise || (uint)weight.VertexID >= mesh.VertexCount)
 						throw new InvalidDataException($"VRChat 蒙皮权重越界：{bone.Name}");
-					if (weight.Weight == 0) continue;
+					if (weight.Weight <= 0) continue;
 					int v = weight.VertexID;
 					var skin = influences[v] ??= [];
 					int driver = pairedSkeleton ? drivers[index] : index;
