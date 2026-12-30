@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.45
+- **修复左右对比渲染跨线程访问报错**（`MainWindow.xaml.cs`）：`DrawFrame` 内的 `RenderSide` 在 `Task.Run` 后台线程中改为复用 UI 线程预读的 `weights is not null`，不再直接读取 `ShowWeights.IsChecked`，消除「调用线程无法访问此对象，因为另一个线程拥有该对象。」。
+- **收紧圈选物理源模型自动关联规则**（`MainWindow.xaml.cs` / `MainWindow.PhysicsRegions.cs`）：仅在导出/重建并自动载入预览时关联当前 `vm.CurrentSourcePath`；同包刷新、生成候选预览与放弃预览时保留已关联（或手动选择过）的 PMX；手动打开/拖入其他 IAS 包或历史记录时清空关联与对比基线，未关联时统一提示「生成预览时将提示选择原始 PMX」。
+
 ## v0.3.44
 - **修复 `.rar` / `.7z` 拖入 PMX 源模型识别与重复弹框**（`MainWindow.PhysicsRegions.cs`）：`IsPmxSourceCandidate` 现先识别 `ExternalArchiveStaging.IsExternalArchive(path)` 并复用 `.done` 解包缓存检查 `.pmx`，消除误报「选区物理仅支持 PMX 源模型」与「生成预览」重复弹框选包；同时 `OnRegenerateRegionsClick` 兼容散装 `.pmx` 文件夹判空（`!Directory.Exists`）。
 - **选区预览改为左右对比回放**（`MainWindow.PhysicsRegions.cs` / `MainWindow.xaml.cs`，对齐上游 `HD2ModManager v1.2.0`）：生成候选包后保留原包 `IasPhysicsScene` 作为 `baseline`，左侧视口实时播放 **`原来`**（开启圈选时追加 `· 在这里选区域`），右侧视口实时播放 **`调整后`**。

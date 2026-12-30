@@ -259,8 +259,25 @@ public partial class MainWindow : Window
 
 	// ===== 1:1 原版 IasPhysicsPreviewDialog 逻辑 =====
 
-	private async Task LoadIasPhysicsPackageAsync(string iasInputPath)
+	private async Task LoadIasPhysicsPackageAsync(
+		string iasInputPath,
+		bool keepRegionSource = false,
+		string? bindRegionSourcePath = null)
 	{
+		if (!string.IsNullOrWhiteSpace(bindRegionSourcePath))
+		{
+			regionBaselineClip = null;
+			regionCandidateZip = null;
+			regionSourceModelPath = IsPmxSourceCandidate(bindRegionSourcePath)
+				? bindRegionSourcePath
+				: null;
+		}
+		else if (!keepRegionSource)
+		{
+			regionBaselineClip = null;
+			regionCandidateZip = null;
+			regionSourceModelPath = null;
+		}
 		StopPlayback();
 		physicsPending?.Cancel();
 		ClearTextures();
@@ -577,7 +594,7 @@ public partial class MainWindow : Window
 		}
 
 		if (shouldReload)
-			await LoadIasPhysicsPackageAsync(reloadPath);
+			await LoadIasPhysicsPackageAsync(reloadPath, keepRegionSource: true);
 	}
 
 	private async void OnSavePhysicsCandidateClick(object sender, RoutedEventArgs e)
@@ -776,7 +793,7 @@ public partial class MainWindow : Window
 
 			var sideWeights = sceneOverride is null
 				? (candidate ? weights : originalWeights)
-				: (ShowWeights.IsChecked == true ? target.Weights : null);
+				: (weights is not null ? target.Weights : null);
 
 			return new(
 				BuildPhysicsModelGroup(pose, candidate, token, sideWeights, paint, direction),
@@ -1357,7 +1374,7 @@ public partial class MainWindow : Window
 			if (!string.IsNullOrWhiteSpace(win.LastSavedPath))
 			{
 				vm.AppendLog($"模型编辑已保存，正在刷新预览：{win.LastSavedPath}");
-				await LoadIasPhysicsPackageAsync(win.LastSavedPath);
+				await LoadIasPhysicsPackageAsync(win.LastSavedPath, keepRegionSource: true);
 			}
 		}
 		catch (OperationCanceledException)
@@ -1653,7 +1670,7 @@ public partial class MainWindow : Window
 		}
 
 		if (!string.IsNullOrWhiteSpace(previewTarget))
-			await LoadIasPhysicsPackageAsync(previewTarget);
+			await LoadIasPhysicsPackageAsync(previewTarget, bindRegionSourcePath: vm.CurrentSourcePath);
 	}
 
 	private async void OnConvertPatchToIasClick(object sender, RoutedEventArgs e)
@@ -1801,7 +1818,7 @@ public partial class MainWindow : Window
 		}
 
 		if (!string.IsNullOrWhiteSpace(previewTarget))
-			await LoadIasPhysicsPackageAsync(previewTarget);
+			await LoadIasPhysicsPackageAsync(previewTarget, bindRegionSourcePath: vm.CurrentSourcePath);
 	}
 
 	private async void OnBatchExportOrdinaryClick(object sender, RoutedEventArgs e) =>

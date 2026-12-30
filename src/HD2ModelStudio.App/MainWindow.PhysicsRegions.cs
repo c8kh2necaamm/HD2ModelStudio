@@ -53,13 +53,11 @@ public partial class MainWindow
 
 		EnsureRegionMarksAttached();
 
-		// Switching to a non-candidate package resets the baseline comparison and re-binds the source model path.
+		// Switching to a non-candidate package clears any active baseline comparison;
+		// regionSourceModelPath is now set only by export auto-load or explicit user selection.
 		if (currentIasPackage is { } pkg && !string.Equals(pkg.SourcePath, regionCandidateZip, StringComparison.OrdinalIgnoreCase))
 		{
 			regionBaselineClip = null;
-			regionSourceModelPath = IsPmxSourceCandidate(vm.CurrentSourcePath)
-				? vm.CurrentSourcePath
-				: null;
 		}
 
 		_ = BuildRegionSelectionAsync(scene);
@@ -122,10 +120,6 @@ public partial class MainWindow
 		else if (IsPmxSourceCandidate(regionSourceModelPath))
 		{
 			RegionStatusText.Text = $"请在左侧「绑定姿势」视口点选或框选布料 · 已关联 PMX：{System.IO.Path.GetFileName(regionSourceModelPath)}";
-		}
-		else if (!string.IsNullOrWhiteSpace(vm.CurrentSourcePath) && !IsPmxSourceCandidate(vm.CurrentSourcePath))
-		{
-			RegionStatusText.Text = "选区物理仅支持 PMX 源模型（当前加载的源模型不是 PMX；若此角色来自 PMX，生成预览时可手动补选）";
 		}
 		else
 		{
@@ -499,7 +493,7 @@ public partial class MainWindow
 			regionCandidateZip = candidateZip;
 			regionCandidateStageDir = tempOut;
 			vm.AppendLog($"选区物理候选包已生成：{candidateZip}");
-			await LoadIasPhysicsPackageAsync(candidateZip);
+			await LoadIasPhysicsPackageAsync(candidateZip, keepRegionSource: true);
 		}
 		catch (OperationCanceledException)
 		{
@@ -572,7 +566,7 @@ public partial class MainWindow
 		UpdateRegionControls();
 		if (!string.IsNullOrWhiteSpace(backTo) && File.Exists(backTo))
 		{
-			await LoadIasPhysicsPackageAsync(backTo);
+			await LoadIasPhysicsPackageAsync(backTo, keepRegionSource: true);
 		}
 		if (!string.IsNullOrWhiteSpace(stageToClean) && Directory.Exists(stageToClean))
 		{
