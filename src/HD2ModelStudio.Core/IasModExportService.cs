@@ -288,8 +288,6 @@ public sealed class IasModExportService
 			options.DisableEyeDilation,
 			options.ForceOpaqueEyeMaterials,
 			options.EnableLilToon,
-			options.SourcePath,
-			options.PhysicsRegions,
 			progress,
 			ct).ConfigureAwait(false);
 	}
@@ -579,8 +577,6 @@ public sealed class IasModExportService
 			disableEyeDilation: false,
 			forceOpaqueEyeMaterials: false,
 			enableLilToon: enableLilToon,
-			sourceModelPath: null,
-			physicsRegions: null,
 			progress,
 			ct).ConfigureAwait(false);
 	}
@@ -604,8 +600,6 @@ public sealed class IasModExportService
 		bool disableEyeDilation,
 		bool forceOpaqueEyeMaterials,
 		bool enableLilToon,
-		string? sourceModelPath,
-		IReadOnlyList<IasPhysicsRegion>? physicsRegions,
 		IProgress<string>? progress,
 		CancellationToken ct)
 	{
@@ -648,9 +642,7 @@ public sealed class IasModExportService
 						irisScale: irisScale,
 						disableEyeDilation: disableEyeDilation,
 						forceOpaqueEyeMaterials: forceOpaqueEyeMaterials,
-						progress,
-						sourceModelPath,
-						physicsRegions);
+						progress);
 					progress?.Report($"IAS 2.0 单包封装完成：{outputPatchZip}");
 					return new IasModExportOutcome(
 						IsSuccess: true,

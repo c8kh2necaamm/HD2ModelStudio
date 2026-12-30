@@ -1,5 +1,8 @@
 # Changelog
 
+## v0.3.42
+- **精简导出元数据 `.hd2modelstudio.json`**（`SessionExportRecord.cs` / `IasModExportService.cs` / `MainWindow.PhysicsRegions.cs`）：移除写入 `sourceModelPath`（本机路径）与 `physicsRegions` 两个字段，同时删除不再使用的 `ReadPhysicsRecipeFromZip`。
+
 ## v0.3.41
 - **`IasEnableLilToon` 默认关闭并标注「实验性」**（`MainViewModel.cs` / `MainWindow.xaml` / `MainWindow.xaml.cs`）：启动与打开模型时均不再默认勾选（移除自动开启逻辑），复选框文案更新为 `应用 lilToon 二次元渲染（实验性）` 并补充前置补丁与闪烁风险说明。
 - **抽取共用 `BuildIasExportOptions(...)`**：合并常规导出、重建导出与圈选物理重生成 3 处重复的 `IasModExportOptions` 参数拼接（同时修复重建导出此前漏传 `FullPhysics` 与 `EnableLilToon` 的问题）。

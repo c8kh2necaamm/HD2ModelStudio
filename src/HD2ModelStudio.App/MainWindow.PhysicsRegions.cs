@@ -54,15 +54,9 @@ public partial class MainWindow
 		// Load saved recipe/regions from the opened IAS zip metadata if switching packages
 		if (currentIasPackage is { } pkg && !string.Equals(pkg.SourcePath, regionCandidateZip, StringComparison.OrdinalIgnoreCase))
 		{
-			regionSourceModelPath = null;
-			var (srcPath, savedRegions) = SessionExportRecord.ReadPhysicsRecipeFromZip(pkg.SourcePath);
-			if (IsPmxSourceCandidate(srcPath))
-				regionSourceModelPath = srcPath;
-			else if (IsPmxSourceCandidate(vm.CurrentSourcePath))
-				regionSourceModelPath = vm.CurrentSourcePath;
-
-			if (savedRegions.Count > 0 && pendingRegions.Count == 0)
-				pendingRegions.AddRange(savedRegions);
+			regionSourceModelPath = IsPmxSourceCandidate(vm.CurrentSourcePath)
+				? vm.CurrentSourcePath
+				: null;
 		}
 
 		_ = BuildRegionSelectionAsync(scene);
