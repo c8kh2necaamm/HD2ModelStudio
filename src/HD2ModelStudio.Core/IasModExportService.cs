@@ -34,7 +34,8 @@ public sealed record IasModExportOptions(
 	string? BodyName = null,
 	string? HelmetName = null,
 	bool FullPhysics = false,
-	bool EnableLilToon = false);
+	bool EnableLilToon = false,
+	IReadOnlyList<IasPhysicsRegion>? PhysicsRegions = null);
 
 public sealed record IasModExportOutcome(
 	bool IsSuccess,
@@ -232,6 +233,7 @@ public sealed class IasModExportService
 			WithIasPhys = options.WithIasPhysics,
 			FullPhysics = options.WithIasPhysics && options.FullPhysics,
 			AutoIasPhysics = options.WithIasPhysics && options.AutoIasPhysics,
+			PhysicsRegions = options.PhysicsRegions ?? [],
 			GeneratorDirectory = generatorDir,
 			AqSdkDirectory = aqSdkDir,
 			TexconvPath = texconv,
@@ -267,11 +269,6 @@ public sealed class IasModExportService
 				Errors: errors);
 		}
 
-		if (options.EnableLilToon)
-		{
-			await TryApplyLilToonToMainZipAsync(step1.MainModZip, options.GameDataDirectory, stageDir, warnings, progress, ct).ConfigureAwait(false);
-		}
-
 		return await FinalizeIasOutputAsync(
 			options.OutputDirectory,
 			options.GameDataDirectory,
@@ -290,6 +287,9 @@ public sealed class IasModExportService
 			options.IrisScale,
 			options.DisableEyeDilation,
 			options.ForceOpaqueEyeMaterials,
+			options.EnableLilToon,
+			options.SourcePath,
+			options.PhysicsRegions,
 			progress,
 			ct).ConfigureAwait(false);
 	}
@@ -474,6 +474,7 @@ public sealed class IasModExportService
 		bool autoIasPhysics = false,
 		string? customGeneratorDirectory = null,
 		string? customAqSdkDirectory = null,
+		bool enableLilToon = false,
 		IProgress<string>? progress = null,
 		CancellationToken ct = default)
 	{
@@ -577,6 +578,9 @@ public sealed class IasModExportService
 			irisScale: 1.0,
 			disableEyeDilation: false,
 			forceOpaqueEyeMaterials: false,
+			enableLilToon: enableLilToon,
+			sourceModelPath: null,
+			physicsRegions: null,
 			progress,
 			ct).ConfigureAwait(false);
 	}
@@ -599,6 +603,9 @@ public sealed class IasModExportService
 		double irisScale,
 		bool disableEyeDilation,
 		bool forceOpaqueEyeMaterials,
+		bool enableLilToon,
+		string? sourceModelPath,
+		IReadOnlyList<IasPhysicsRegion>? physicsRegions,
 		IProgress<string>? progress,
 		CancellationToken ct)
 	{
@@ -626,6 +633,10 @@ public sealed class IasModExportService
 
 				if (File.Exists(outputPatchZip))
 				{
+					if (enableLilToon)
+					{
+						await TryApplyLilToonToZipAsync(outputPatchZip, gameDataDirectory, stageDir, warnings, progress, ct).ConfigureAwait(false);
+					}
 					SessionExportRecord.WriteMetadataToZip(
 						outputPatchZip,
 						mode: "ias",
@@ -637,7 +648,9 @@ public sealed class IasModExportService
 						irisScale: irisScale,
 						disableEyeDilation: disableEyeDilation,
 						forceOpaqueEyeMaterials: forceOpaqueEyeMaterials,
-						progress);
+						progress,
+						sourceModelPath,
+						physicsRegions);
 					progress?.Report($"IAS 2.0 单包封装完成：{outputPatchZip}");
 					return new IasModExportOutcome(
 						IsSuccess: true,
@@ -672,6 +685,10 @@ public sealed class IasModExportService
 		var copiedCompanion = Path.Combine(fallbackDir, Path.GetFileName(companionZip));
 		File.Copy(mainModZip, copiedMain, overwrite: true);
 		File.Copy(companionZip, copiedCompanion, overwrite: true);
+		if (enableLilToon)
+		{
+			await TryApplyLilToonToZipAsync(copiedMain, gameDataDirectory, stageDir, warnings, progress, ct).ConfigureAwait(false);
+		}
 
 		return new IasModExportOutcome(
 			IsSuccess: true,
@@ -753,7 +770,7 @@ public sealed class IasModExportService
 
 
 
-	private static async Task TryApplyLilToonToMainZipAsync(
+	private static async Task TryApplyLilToonToZipAsync(
 		string mainModZip,
 		string gameDataDirectory,
 		string stageDir,

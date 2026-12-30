@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.3.41
+- **`IasEnableLilToon` 默认关闭并标注「实验性」**（`MainViewModel.cs` / `MainWindow.xaml` / `MainWindow.xaml.cs`）：启动与打开模型时均不再默认勾选（移除自动开启逻辑），复选框文案更新为 `应用 lilToon 二次元渲染（实验性）` 并补充前置补丁与闪烁风险说明。
+- **抽取共用 `BuildIasExportOptions(...)`**：合并常规导出、重建导出与圈选物理重生成 3 处重复的 `IasModExportOptions` 参数拼接（同时修复重建导出此前漏传 `FullPhysics` 与 `EnableLilToon` 的问题）。
+- **精简 `StudioTheme.xaml` 样式模板**：`StudioModeRadioButton` 改为继承 `StudioToggleButton`（`BasedOn`），移除约 40 行重复模板定义。
+- **清理 `regionCandidateStageDir` 冗余**：改为在「放弃预览」切回原包后顺手清理临时候选输出目录。
+
+## v0.3.40
+- **重做「圈选物理」与「循环」深色 UI**（`StudioTheme.xaml` / `MainWindow.xaml`）：新增 `StudioToggleButton` 与 `StudioModeRadioButton` 深色高亮样式，将默认白圆点 `RadioButton` 改为深色按钮组（`旋转 / 点选 / 框选`），统一整栏按钮与下拉框高度（`26px`）及间距，并为播放条 `循环` 按钮添加清晰的深色选中态。
+- **修复「圈选物理」源模型校验**（`MainWindow.PhysicsRegions.cs`）：新增 `IsPmxSourceCandidate` 过滤掉 `.vpk`、`.gma`、`.glb`、`.fbx`、`.vrm` 等非 PMX 文件，避免误关联；当加载的源模型不是 PMX 时明确提示「选区物理仅支持 PMX 源模型」，并在已关联 PMX 时提示在左侧「绑定姿势」视口点选或框选。
+
+## v0.3.39
+- **修复 `lilToon` 渲染进游戏贴图闪烁**（`IasModExportService.cs`）：将 `ApplyAnimeRenderingAsync` 从 `PatchConversion.Run` **之前**移至 `FinalizeIasOutputAsync` 完成**之后**（与上游 `HD2ModManager v1.2.0` 的 `PrepareConvertedProductAsync` 对齐），直接对最终导出的单包 `.zip`（或回退双包时的主包 `.zip`）应用 `lilToon`，确保渲染前置补丁 `ee6b1ba7e22d71ed.patch_0` 与最终补丁同级保留，随后写入导出元数据。
+- **按来源自动设置 `lilToon` 默认勾选 & 接入「普通 Mod 转 IAS」**（`MainWindow.xaml.cs` / `IasModExportService.cs`）：打开模型时，`PMX / VRM / GLB / FBX / VRChat / Unity` 自动勾选 `IasEnableLilToon`，`求生 VPK / GMod` 自动取消勾选（仍可手动修改）；`ConvertPatchModAsync` 同步接入 `EnableLilToon`。
+- **新增 `global.json`**：将仓库默认 SDK 锁定到 `.NET 8`（`8.0.400` + `rollForward: latestFeature`），避免 GitHub Actions `windows-latest` 预装的 `.NET 10 SDK` 抢占默认编译器。
+- **中栏 3D 预览新增「物理调整」功能**（`MainWindow.xaml` / `MainWindow.PhysicsRegions.cs` / `SessionExportRecord.cs`）：
+  - 播放控制条新增 **`循环`** 开关，播完自动从头续播直到暂停。
+  - 新增圈选物理栏：`旋转 / 点选 / 框选 / 清除选区`、物理类型（`裙子 / 头发 / 飘带 / 袖子 / 披风 / 挂件 / 去掉物理`）与软硬档位（`标准 / 更软 / 更硬`），支持 `加入修改 / 清空修改 / 生成预览`（调用原 PMX 与 `PhysicsRegions` 生成临时候选包试播，满意后点 `导出成品` 或 `放弃预览`）。
+  - 导出元数据（`.hd2modelstudio.json`）新增 `sourceModelPath` 与 `physicsRegions`，重新打开成品包时可自动恢复配方继续调整。
+
 ## v0.3.38
 - 同步上游 **`HD2ModManager v1.2.0`** 核心库（保留全部本地补丁：`IasOwnerSwitchEditor.cs`、`Bc7Encoder.cs` 非 2 次幂自动缩放、`SourceRetargetPipeline.cs` / `SourceMaterialSource.cs` 多 PMX `modelStem`、`IasPackagingOptions.cs` 头/虹膜缩放等 4 参数、`IasPreviewPython.cs` 便携路径、`physics_preview.py` F4 写回、`AvatarPackage.cs` .NET 10 兼容）。
   - 自动生效：MMD/PMX 转 IAS 自动为无物理裙子/头发/飘带/袖子补物理并试跑校准（默认轻量物理）、减少裙子里外层/垂带/腰饰穿模、手腕接缝修复（`WristSeam`）、新版调色默认亮度/饱和度 `1.00`。

@@ -386,6 +386,7 @@ public partial class MainWindow : Window
 			if (physicsPending != work) return;
 
 			clip = result;
+			InitRegionSelectionForCurrentClip(result);
 			if (sameSubject) UpdateCamera();
 			else ResetCamera();
 
@@ -896,7 +897,16 @@ public partial class MainWindow : Window
 	private void OnPlayTimerTick(object? sender, EventArgs e)
 	{
 		if (drawing || clip is null) return;
-		if (Timeline.Value >= Timeline.Maximum) StopPlayback();
+		if (Timeline.Value >= Timeline.Maximum)
+		{
+			if (LoopBtn.IsChecked == true)
+			{
+				startFrame = 0;
+				clock.Restart();
+				Timeline.Value = 0;
+			}
+			else StopPlayback();
+		}
 		else Timeline.Value = Math.Min(Timeline.Maximum, Math.Round(startFrame + clock.Elapsed.TotalSeconds * playbackRate / clip.Interval));
 	}
 
@@ -1044,6 +1054,8 @@ public partial class MainWindow : Window
 	private void OnStageDown(object sender, MouseButtonEventArgs e)
 	{
 		if (clip is null) return;
+		if (TryHandleRegionStageDown(e))
+			return;
 		if (e.ChangedButton == MouseButton.Left && e.ClickCount == 2)
 		{
 			ResetCamera();
@@ -1060,6 +1072,7 @@ public partial class MainWindow : Window
 
 	private void OnStageMove(object sender, MouseEventArgs e)
 	{
+		if (TryHandleRegionStageMove(e)) return;
 		if (!Stage.IsMouseCaptured || clip is null) return;
 		var p = e.GetPosition(Stage);
 		if (stagePanning)
@@ -1078,6 +1091,7 @@ public partial class MainWindow : Window
 
 	private void OnStageUp(object sender, MouseButtonEventArgs e)
 	{
+		if (TryHandleRegionStageUp(e)) return;
 		if (Stage.IsMouseCaptured && (e.ChangedButton == MouseButton.Left || e.ChangedButton == MouseButton.Middle))
 		{
 			stagePanning = false;
@@ -1526,30 +1540,12 @@ public partial class MainWindow : Window
 		{
 			Directory.CreateDirectory(vm.IasOutputDirectory);
 			SaveExportDefaults();
-			var options = new IasModExportOptions(
+			var options = BuildIasExportOptions(
 				vm.CurrentSourcePath,
 				vm.IasOutputDirectory,
-				vm.GameDataDirectory,
 				vm.ModName,
 				vm.SelectedModelStem,
-				vm.IasRigFemale ? IasRigGender.Female : IasRigGender.Male,
-				vm.IasWithPhysics,
-				vm.IasAutoPhysics,
-				vm.ExtraMaterialVpks.ToArray(),
-				settings.CustomGeneratorDirectory,
-				settings.CustomAqSdkDirectory,
-				settings.CustomTexconvPath,
-				vm.SelectedIasBaseArmor?.Archive,
-				vm.SelectedIasBaseHelmet?.Archive,
-				vm.DisableEyeDilation,
-				vm.ForceOpaqueEyeMaterials,
-				vm.HeadScale,
-				vm.IrisScale,
-				settings.TextureEncodingDevice,
-				vm.SelectedIasBaseArmor?.Name,
-				vm.SelectedIasBaseHelmet?.Name,
-				vm.IasFullPhysics,
-				vm.IasEnableLilToon);
+				vm.ExtraMaterialVpks.ToArray());
 
 			var progress = new Progress<string>(msg =>
 			{
@@ -1702,6 +1698,7 @@ public partial class MainWindow : Window
 				vm.IasAutoPhysics,
 				settings.CustomGeneratorDirectory,
 				settings.CustomAqSdkDirectory,
+				vm.IasEnableLilToon,
 				progress,
 				activeExportCts.Token);
 
@@ -2266,28 +2263,16 @@ public partial class MainWindow : Window
 					var helmetArchive = vm.RebuildKeepOriginalBases ? rec.IasHelmetArchive : vm.SelectedIasBaseHelmet?.Archive;
 					var bodyName = vm.IasBaseArmors.FirstOrDefault(b => string.Equals(b.Archive, bodyArchive, StringComparison.OrdinalIgnoreCase))?.Name;
 					var helmetName = vm.IasBaseHelmets.FirstOrDefault(h => string.Equals(h.Archive, helmetArchive, StringComparison.OrdinalIgnoreCase))?.Name;
-					var opts = new IasModExportOptions(
+					var opts = BuildIasExportOptions(
 						rec.SourcePath,
 						rec.OutputDirectory,
-						vm.GameDataDirectory,
 						rec.ModName,
 						rec.ModelStem,
-						vm.IasRigFemale ? IasRigGender.Female : IasRigGender.Male,
-						vm.IasWithPhysics,
-						vm.IasAutoPhysics,
 						rec.ExtraMaterialVpks,
-						settings.CustomGeneratorDirectory,
-						settings.CustomAqSdkDirectory,
-						settings.CustomTexconvPath,
-						bodyArchive,
-						helmetArchive,
-						vm.DisableEyeDilation,
-						vm.ForceOpaqueEyeMaterials,
-						vm.HeadScale,
-						vm.IrisScale,
-						settings.TextureEncodingDevice,
-						bodyName,
-						helmetName);
+						bodyArchive: bodyArchive,
+						helmetArchive: helmetArchive,
+						bodyName: bodyName,
+						helmetName: helmetName);
 					var res = await iasExportService.ExportAsync(opts, progress, activeExportCts.Token);
 					if (res.IsSuccess)
 					{
@@ -2408,4 +2393,42 @@ public partial class MainWindow : Window
 	}
 
 	private void ScrollLogToEnd() => LogTextBox.ScrollToEnd();
+
+	private IasModExportOptions BuildIasExportOptions(
+		string sourcePath,
+		string outputDirectory,
+		string modName,
+		string? modelStem,
+		IReadOnlyList<string> extraMaterialVpks,
+		bool? withIasPhysics = null,
+		string? bodyArchive = null,
+		string? helmetArchive = null,
+		string? bodyName = null,
+		string? helmetName = null,
+		IReadOnlyList<IasPhysicsRegion>? physicsRegions = null) =>
+		new(
+			SourcePath: sourcePath,
+			OutputDirectory: outputDirectory,
+			GameDataDirectory: vm.GameDataDirectory,
+			ModName: modName,
+			ModelStem: modelStem,
+			RigGender: vm.IasRigFemale ? IasRigGender.Female : IasRigGender.Male,
+			WithIasPhysics: withIasPhysics ?? vm.IasWithPhysics,
+			AutoIasPhysics: vm.IasAutoPhysics,
+			ExtraMaterialVpks: extraMaterialVpks,
+			CustomGeneratorDirectory: settings.CustomGeneratorDirectory,
+			CustomAqSdkDirectory: settings.CustomAqSdkDirectory,
+			CustomTexconvPath: settings.CustomTexconvPath,
+			BodyArchive: bodyArchive ?? vm.SelectedIasBaseArmor?.Archive,
+			HelmetArchive: helmetArchive ?? vm.SelectedIasBaseHelmet?.Archive,
+			DisableEyeDilation: vm.DisableEyeDilation,
+			ForceOpaqueEyeMaterials: vm.ForceOpaqueEyeMaterials,
+			HeadScale: vm.HeadScale,
+			IrisScale: vm.IrisScale,
+			TextureEncodingDevice: settings.TextureEncodingDevice,
+			BodyName: bodyName ?? vm.SelectedIasBaseArmor?.Name,
+			HelmetName: helmetName ?? vm.SelectedIasBaseHelmet?.Name,
+			FullPhysics: vm.IasFullPhysics,
+			EnableLilToon: vm.IasEnableLilToon,
+			PhysicsRegions: physicsRegions);
 }

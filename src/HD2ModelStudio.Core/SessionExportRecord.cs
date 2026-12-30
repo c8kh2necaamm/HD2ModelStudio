@@ -284,7 +284,9 @@ public sealed class SessionExportRecord : INotifyPropertyChanged
 		double headScale,
 		double irisScale,
 		bool disableEyeDilation,
-		bool forceOpaqueEyeMaterials)
+		bool forceOpaqueEyeMaterials,
+		string? sourceModelPath = null,
+		IReadOnlyList<IasPhysicsRegion>? physicsRegions = null)
 	{
 		var payload = new
 		{
@@ -297,6 +299,8 @@ public sealed class SessionExportRecord : INotifyPropertyChanged
 			irisScale = Math.Round(double.IsFinite(irisScale) ? irisScale : 1.0, 4),
 			disableEyeDilation,
 			forceOpaqueEyeMaterials,
+			sourceModelPath,
+			physicsRegions = physicsRegions is { Count: > 0 } ? physicsRegions : null,
 		};
 		return JsonSerializer.Serialize(payload, MetadataJsonOptions);
 	}
@@ -312,7 +316,9 @@ public sealed class SessionExportRecord : INotifyPropertyChanged
 		double irisScale,
 		bool disableEyeDilation,
 		bool forceOpaqueEyeMaterials,
-		IProgress<string>? progress = null)
+		IProgress<string>? progress = null,
+		string? sourceModelPath = null,
+		IReadOnlyList<IasPhysicsRegion>? physicsRegions = null)
 	{
 		if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath))
 			return;
@@ -320,7 +326,8 @@ public sealed class SessionExportRecord : INotifyPropertyChanged
 		{
 			var json = SerializeModMetadata(
 				mode, baseArmor, baseArmorArchive, baseHelmet, baseHelmetArchive,
-				headScale, irisScale, disableEyeDilation, forceOpaqueEyeMaterials);
+				headScale, irisScale, disableEyeDilation, forceOpaqueEyeMaterials,
+				sourceModelPath, physicsRegions);
 			using var archive = ZipFile.Open(zipPath, ZipArchiveMode.Update);
 			archive.GetEntry(EmbeddedMetadataFileName)?.Delete();
 			var entry = archive.CreateEntry(EmbeddedMetadataFileName, CompressionLevel.Optimal);
@@ -332,6 +339,34 @@ public sealed class SessionExportRecord : INotifyPropertyChanged
 			var msg = $"[警告] 写入 {EmbeddedMetadataFileName} 失败：{ex.Message}";
 			System.Diagnostics.Debug.WriteLine(msg);
 			progress?.Report(msg);
+		}
+	}
+
+	public static (string? SourceModelPath, IReadOnlyList<IasPhysicsRegion> PhysicsRegions) ReadPhysicsRecipeFromZip(string zipPath)
+	{
+		if (string.IsNullOrWhiteSpace(zipPath) || !File.Exists(zipPath) || !zipPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+			return (null, []);
+		try
+		{
+			using var archive = ZipFile.OpenRead(zipPath);
+			var entry = archive.GetEntry(EmbeddedMetadataFileName);
+			if (entry is null) return (null, []);
+			using var stream = entry.Open();
+			using var doc = JsonDocument.Parse(stream);
+			var root = doc.RootElement;
+			string? sourcePath = root.TryGetProperty("sourceModelPath", out var sp) && sp.ValueKind == JsonValueKind.String
+				? sp.GetString()
+				: null;
+			IReadOnlyList<IasPhysicsRegion> regions = [];
+			if (root.TryGetProperty("physicsRegions", out var pr) && pr.ValueKind == JsonValueKind.Array)
+			{
+				regions = JsonSerializer.Deserialize<IasPhysicsRegion[]>(pr.GetRawText(), MetadataJsonOptions) ?? [];
+			}
+			return (sourcePath, regions);
+		}
+		catch
+		{
+			return (null, []);
 		}
 	}
 }

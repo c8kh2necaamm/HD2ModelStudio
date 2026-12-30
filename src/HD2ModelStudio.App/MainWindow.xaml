@@ -240,6 +240,8 @@
                         <TextBlock x:Name="LeftContact" Grid.Column="0" Foreground="#FFABB2" FontSize="11.5" HorizontalAlignment="Right" Margin="12,10" VerticalAlignment="Top" IsHitTestVisible="False" />
                         <TextBlock x:Name="RightContact" Grid.Column="1" Foreground="#FFABB2" FontSize="11.5" HorizontalAlignment="Right" Margin="12,10" VerticalAlignment="Top" IsHitTestVisible="False" />
 
+                        <Canvas x:Name="SelectionCanvas" Grid.ColumnSpan="2" IsHitTestVisible="False" />
+
                         <TextBlock Grid.ColumnSpan="2" Text="左键旋转 · 中键平移 · 滚轮缩放 · 双击复位"
                                    VerticalAlignment="Bottom" HorizontalAlignment="Center" Foreground="#7E95B0" FontSize="11" Margin="0,6" IsHitTestVisible="False" />
 
@@ -269,6 +271,7 @@
                         <Button Content="‹" ToolTip="上一帧" Width="28" Margin="4,0,0,0" Style="{StaticResource StudioButton}" Padding="0,3" Click="OnPreviousFrame" />
                         <Button Content="›" ToolTip="下一帧" Width="28" Margin="4,0,0,0" Style="{StaticResource StudioButton}" Padding="0,3" Click="OnNextFrame" />
                         <Button x:Name="RateBtn" Content="1×" Width="48" Margin="4,0,0,0" Style="{StaticResource StudioButton}" Padding="4,3" FontSize="11.5" Click="OnCycleRate" />
+                        <ToggleButton x:Name="LoopBtn" Content="循环" Style="{StaticResource StudioToggleButton}" Width="48" Margin="4,0,0,0" Padding="4,3" FontSize="11.5" ToolTip="播完自动从头再播，直到暂停" />
 
                         <Button x:Name="SkinPeakBtn" DockPanel.Dock="Right" Margin="4,0,0,0" Style="{StaticResource StudioButton}" Padding="7,3" FontSize="11" Click="OnFocusSkin" Content="蒙皮跳变" IsEnabled="False" />
                         <Button x:Name="JumpPeakBtn" DockPanel.Dock="Right" Margin="4,0,0,0" Style="{StaticResource StudioButton}" Padding="7,3" FontSize="11" Click="OnFocusJump" Content="关节跳变" IsEnabled="False" />
@@ -324,6 +327,37 @@
                                     Style="{StaticResource StudioButton}" Padding="9,3" FontSize="11.5" Margin="6,0,0,0"
                                     Visibility="Collapsed" Click="OnCancelPhysicsJobClick" />
                         </DockPanel>
+                        <Border BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Margin="0,7,0,0" Padding="0,6,0,0">
+                            <StackPanel>
+                                <WrapPanel x:Name="RegionEditBar" VerticalAlignment="Center">
+                                    <TextBlock Text="圈选物理" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,4" />
+                                    <RadioButton x:Name="TurnModeBtn" Content="旋转" Style="{StaticResource StudioModeRadioButton}" IsChecked="True" GroupName="ViewportMode" VerticalAlignment="Center" Margin="0,0,4,4" Checked="OnViewportModeChanged" />
+                                    <RadioButton x:Name="PickModeBtn" Content="点选" Style="{StaticResource StudioModeRadioButton}" GroupName="ViewportMode" VerticalAlignment="Center" Margin="0,0,4,4" IsEnabled="False" Checked="OnViewportModeChanged" />
+                                    <RadioButton x:Name="BoxModeBtn" Content="框选" Style="{StaticResource StudioModeRadioButton}" GroupName="ViewportMode" VerticalAlignment="Center" Margin="0,0,8,4" IsEnabled="False" Checked="OnViewportModeChanged" />
+                                    <Button x:Name="ClearPickBtn" Content="清除选区" Style="{StaticResource StudioButton}" Height="26" Padding="8,2" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,4" IsEnabled="False" Click="OnClearRegionPickClick" />
+                                    <ComboBox x:Name="RegionKindBox" Width="86" Height="26" SelectedIndex="0" VerticalAlignment="Center" Margin="0,0,5,4" IsEnabled="False" FontSize="11.5">
+                                        <ComboBoxItem Content="裙子" Tag="Skirt" />
+                                        <ComboBoxItem Content="头发" Tag="Hair" />
+                                        <ComboBoxItem Content="飘带" Tag="Ribbon" />
+                                        <ComboBoxItem Content="袖子" Tag="Sleeve" />
+                                        <ComboBoxItem Content="披风" Tag="Cape" />
+                                        <ComboBoxItem Content="挂件" Tag="Ornament" />
+                                        <ComboBoxItem Content="去掉物理" Tag="Remove" />
+                                    </ComboBox>
+                                    <ComboBox x:Name="RegionFirmnessBox" Width="66" Height="26" SelectedIndex="0" VerticalAlignment="Center" Margin="0,0,8,4" IsEnabled="False" FontSize="11.5">
+                                        <ComboBoxItem Content="标准" Tag="Standard" />
+                                        <ComboBoxItem Content="更软" Tag="Softer" />
+                                        <ComboBoxItem Content="更硬" Tag="Stiffer" />
+                                    </ComboBox>
+                                    <Button x:Name="AddRegionBtn" Content="加入修改" Style="{StaticResource StudioButton}" Height="26" Padding="9,2" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,5,4" IsEnabled="False" Click="OnAddRegionClick" />
+                                    <Button x:Name="ResetRegionsBtn" Content="清空修改" Style="{StaticResource StudioButton}" Height="26" Padding="9,2" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,6,4" IsEnabled="False" Click="OnResetRegionsClick" />
+                                    <Button x:Name="RegenRegionsBtn" Content="生成预览" Style="{StaticResource PrimaryButton}" Height="26" Padding="10,2" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,5,4" IsEnabled="False" Click="OnRegenerateRegionsClick" />
+                                    <Button x:Name="ExportRegionsBtn" Content="导出成品" Style="{StaticResource StudioButton}" Height="26" Padding="9,2" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,5,4" Visibility="Collapsed" Click="OnExportRegionCandidateClick" />
+                                    <Button x:Name="DiscardRegionsBtn" Content="放弃预览" Style="{StaticResource StudioButton}" Height="26" Padding="9,2" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,0,4" Visibility="Collapsed" Click="OnDiscardRegionCandidateClick" />
+                                </WrapPanel>
+                                <TextBlock x:Name="RegionStatusText" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextTrimming="CharacterEllipsis" Text="打开 IAS 包后可圈选布料调整物理（需原 PMX 重生成）" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Border>
 
@@ -667,7 +701,7 @@
                                     <CheckBox Content="启用 IAS 物理" IsChecked="{Binding IasWithPhysics}" Margin="0,0,0,8" />
                                     <CheckBox Content="自动生成物理链" IsChecked="{Binding IasAutoPhysics}" IsEnabled="{Binding IasWithPhysics}" Margin="0,0,0,8" />
                                     <CheckBox Content="高质量物理（PMX，可能大幅掉帧）" IsChecked="{Binding IasFullPhysics}" IsEnabled="{Binding IasWithPhysics}" ToolTip="开启后 PMX 布料与身体逐节碰撞，防穿模最好但容易大幅掉帧；默认关闭使用轻量物理。" Margin="0,0,0,8" />
-                                    <CheckBox Content="应用 lilToon 二次元渲染" IsChecked="{Binding IasEnableLilToon}" ToolTip="自动区分脸、皮肤、头发和衣服并应用新版 lilToon 光影与描边；求生 VPK / GMod 若作者自带渲染可取消勾选。" Margin="0,0,0,10" />
+                                    <CheckBox Content="应用 lilToon 二次元渲染（实验性）" IsChecked="{Binding IasEnableLilToon}" ToolTip="实验性功能：自动区分脸、皮肤、头发和衣服并应用新版 lilToon 光影与描边；需 Mod 管理器正确部署前置补丁 ee6b1ba7e22d71ed.patch_0，部分双面/多层模型可能出现闪烁或彩边，默认关闭，需要时再手动勾选。" Margin="0,0,0,10" />
 
                                     <TextBlock Text="{Binding IasExportNamePreview}"
                                                Foreground="{StaticResource TextSecondaryBrush}"
