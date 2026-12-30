@@ -1547,7 +1547,9 @@ public partial class MainWindow : Window
 				vm.IrisScale,
 				settings.TextureEncodingDevice,
 				vm.SelectedIasBaseArmor?.Name,
-				vm.SelectedIasBaseHelmet?.Name);
+				vm.SelectedIasBaseHelmet?.Name,
+				vm.IasFullPhysics,
+				vm.IasEnableLilToon);
 
 			var progress = new Progress<string>(msg =>
 			{

@@ -4,6 +4,7 @@ using System.Runtime.Loader;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using HD2SourceMigration.IasConversion;
 using HD2SourceMigration.IasPackaging;
 
 namespace HD2ModelStudio.Core;
@@ -31,7 +32,9 @@ public sealed record IasModExportOptions(
 	double IrisScale = 1.0,
 	string? TextureEncodingDevice = null,
 	string? BodyName = null,
-	string? HelmetName = null);
+	string? HelmetName = null,
+	bool FullPhysics = false,
+	bool EnableLilToon = false);
 
 public sealed record IasModExportOutcome(
 	bool IsSuccess,
@@ -227,6 +230,7 @@ public sealed class IasModExportService
 			ModelStem = effectiveStem,
 			RigGender = options.RigGender,
 			WithIasPhys = options.WithIasPhysics,
+			FullPhysics = options.WithIasPhysics && options.FullPhysics,
 			AutoIasPhysics = options.WithIasPhysics && options.AutoIasPhysics,
 			GeneratorDirectory = generatorDir,
 			AqSdkDirectory = aqSdkDir,
@@ -261,6 +265,11 @@ public sealed class IasModExportService
 				UsedSinglePatchMode: false,
 				Warnings: warnings,
 				Errors: errors);
+		}
+
+		if (options.EnableLilToon)
+		{
+			await TryApplyLilToonToMainZipAsync(step1.MainModZip, options.GameDataDirectory, stageDir, warnings, progress, ct).ConfigureAwait(false);
 		}
 
 		return await FinalizeIasOutputAsync(
@@ -743,4 +752,57 @@ public sealed class IasModExportService
 	}
 
 
+
+	private static async Task TryApplyLilToonToMainZipAsync(
+		string mainModZip,
+		string gameDataDirectory,
+		string stageDir,
+		List<string> warnings,
+		IProgress<string>? progress,
+		CancellationToken ct)
+	{
+		var workDir = Path.Combine(stageDir, "liltoon_work");
+		var extractDir = Path.Combine(workDir, "main");
+		var outDir = Path.Combine(workDir, "out");
+		try
+		{
+			Directory.CreateDirectory(extractDir);
+			Directory.CreateDirectory(outDir);
+			ZipFile.ExtractToDirectory(mainModZip, extractDir, overwriteFiles: true);
+			var patchFiles = Directory.EnumerateFiles(extractDir, "*.patch_*", SearchOption.AllDirectories)
+				.Where(p => !p.EndsWith(".gpu_resources", StringComparison.OrdinalIgnoreCase)
+					&& !p.EndsWith(".stream", StringComparison.OrdinalIgnoreCase))
+				.ToArray();
+			if (patchFiles.Length == 0)
+				return;
+
+			progress?.Report("正在应用 lilToon 二次元渲染（自动区分脸/皮肤/头发/衣服）...");
+			var replaced = await IasStandardConverter.ApplyAnimeRenderingAsync(patchFiles, gameDataDirectory, outDir, ct).ConfigureAwait(false);
+			if (replaced.Count == 0)
+				return;
+
+			foreach (var (orig, staged) in replaced)
+			{
+				var destDir = Path.GetDirectoryName(orig);
+				if (!string.IsNullOrWhiteSpace(destDir))
+					Directory.CreateDirectory(destDir);
+				File.Copy(staged, orig, overwrite: true);
+			}
+
+			var tempZip = mainModZip + ".liltoon.tmp";
+			if (File.Exists(tempZip))
+				File.Delete(tempZip);
+			ZipFile.CreateFromDirectory(extractDir, tempZip, CompressionLevel.Optimal, includeBaseDirectory: false);
+			File.Move(tempZip, mainModZip, overwrite: true);
+			progress?.Report($"lilToon 二次元渲染已应用（更新 {replaced.Count} 个补丁文件）。");
+		}
+		catch (OperationCanceledException)
+		{
+			throw;
+		}
+		catch (Exception ex)
+		{
+			warnings.Add($"lilToon 渲染未应用（{ex.Message}），已保留原渲染继续导出。");
+		}
+	}
 }

@@ -59,7 +59,7 @@ public sealed partial class IasStandardConverter
         {
             var files = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             if (AnimeTone.Process(outfit,edit.Tone,files,stage,ct) == null || files.Count == 0)
-                throw new InvalidDataException("未找到可调整的动漫材质。");
+                throw new InvalidDataException("未找到可调整的渲染材质。");
             await IasMaterialResolver.BakeToneAsync(outfit,edit.Tone,files,ct,edit.Hair ?? outfit.Hair).ConfigureAwait(false);
             return files;
         }
@@ -143,7 +143,7 @@ public sealed partial class IasStandardConverter
                 throw new InvalidDataException($"成品分区 {i+1} 与预览不符。");
         }
         if (edit.Tone != null && AnimeTone.Process(outfit, edit.Tone, outputs, stage, ct) == null)
-            throw new InvalidDataException("未找到匹配的动漫材质，请重新打开角色。");
+            throw new InvalidDataException("未找到匹配的渲染材质，请重新打开角色。");
         if (edit.Tone != null)
             await IasMaterialResolver.BakeToneAsync(outfit,edit.Tone,outputs,ct,edit.Hair ?? outfit.Hair).ConfigureAwait(false);
         return outputs;
@@ -236,6 +236,7 @@ public sealed partial class IasStandardConverter
             var size = stream.IndexBufferType == 1 ? 4 : 2;
             for (int i=0;hide.Count>0 && i<info.Sections.Count;i++)
             {
+                if (LilToonUnit.IsOverlay(info.Sections,i)) continue; // 与原段共用索引，随原段一起隐藏。
                 var s = info.Sections[i];
                 var offset = checked((int)(stream.IndexBufferOffset+s.IndexOffset*size));
                 bool target = targets.TryGetValue((info.Index, i), out var subset);

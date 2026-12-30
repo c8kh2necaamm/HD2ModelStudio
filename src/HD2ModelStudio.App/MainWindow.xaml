@@ -665,7 +665,9 @@
 
                                     <CheckBox Content="使用女性骨架 (Female，取消勾选则为 Male)" IsChecked="{Binding IasRigFemale}" Margin="0,0,0,8" />
                                     <CheckBox Content="启用 IAS 物理" IsChecked="{Binding IasWithPhysics}" Margin="0,0,0,8" />
-                                    <CheckBox Content="自动生成物理链" IsChecked="{Binding IasAutoPhysics}" IsEnabled="{Binding IasWithPhysics}" Margin="0,0,0,10" />
+                                    <CheckBox Content="自动生成物理链" IsChecked="{Binding IasAutoPhysics}" IsEnabled="{Binding IasWithPhysics}" Margin="0,0,0,8" />
+                                    <CheckBox Content="高质量物理（PMX，可能大幅掉帧）" IsChecked="{Binding IasFullPhysics}" IsEnabled="{Binding IasWithPhysics}" ToolTip="开启后 PMX 布料与身体逐节碰撞，防穿模最好但容易大幅掉帧；默认关闭使用轻量物理。" Margin="0,0,0,8" />
+                                    <CheckBox Content="应用 lilToon 二次元渲染" IsChecked="{Binding IasEnableLilToon}" ToolTip="自动区分脸、皮肤、头发和衣服并应用新版 lilToon 光影与描边；求生 VPK / GMod 若作者自带渲染可取消勾选。" Margin="0,0,0,10" />
 
                                     <TextBlock Text="{Binding IasExportNamePreview}"
                                                Foreground="{StaticResource TextSecondaryBrush}"

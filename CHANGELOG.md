@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.38
+- 同步上游 **`HD2ModManager v1.2.0`** 核心库（保留全部本地补丁：`IasOwnerSwitchEditor.cs`、`Bc7Encoder.cs` 非 2 次幂自动缩放、`SourceRetargetPipeline.cs` / `SourceMaterialSource.cs` 多 PMX `modelStem`、`IasPackagingOptions.cs` 头/虹膜缩放等 4 参数、`IasPreviewPython.cs` 便携路径、`physics_preview.py` F4 写回、`AvatarPackage.cs` .NET 10 兼容）。
+  - 自动生效：MMD/PMX 转 IAS 自动为无物理裙子/头发/飘带/袖子补物理并试跑校准（默认轻量物理）、减少裙子里外层/垂带/腰饰穿模、手腕接缝修复（`WristSeam`）、新版调色默认亮度/饱和度 `1.00`。
+- 新增「高质量物理（PMX，可能大幅掉帧）」开关（`FullPhysics`，默认关闭）。
+- 新增「应用 lilToon 二次元渲染」开关（`EnableLilToon`，默认开启），导出时调用 `IasStandardConverter.ApplyAnimeRenderingAsync` 自动区分脸、皮肤、头发与衣服并应用 lilToon 光影与描边（遇到不支持材质时自动警告并保留原渲染）。随 `vendor/HD2ModManager/HD2SourceMigration/IasConversion/LilToon/` 保留 `LICENSE_AGPL-3.0.txt` 与 `LICENSE_lilToon.txt`。
+
 ## v0.3.37
 - 调整「普通 Mod 转 IAS 2.0」导出命名后缀（`ExportNameFormatter.BuildPatchToIasName` / `IasModExportService.ConvertPatchModAsync`）：改为 `<原名>_P2IAS.zip`（不再追加 `_IAS`），避免与源模型直出的 `_IAS.zip` 混淆或重名覆盖。
 

@@ -40,6 +40,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
 	private bool iasRigFemale = true;
 	private bool iasWithPhysics = true;
 	private bool iasAutoPhysics;
+	private bool iasFullPhysics;
+	private bool iasEnableLilToon = true;
 	private bool isBusy;
 	private bool canCancelExport;
 	private string statusMessage = "就绪";
@@ -427,6 +429,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
 	{
 		get => iasAutoPhysics;
 		set => SetField(ref iasAutoPhysics, value);
+	}
+
+	public bool IasFullPhysics
+	{
+		get => iasFullPhysics;
+		set => SetField(ref iasFullPhysics, value);
+	}
+
+	public bool IasEnableLilToon
+	{
+		get => iasEnableLilToon;
+		set => SetField(ref iasEnableLilToon, value);
 	}
 
 	public bool IsBusy

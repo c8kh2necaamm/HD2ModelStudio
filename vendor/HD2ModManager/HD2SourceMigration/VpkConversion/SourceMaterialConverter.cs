@@ -716,7 +716,6 @@ public sealed class SourceMaterialConverter
 		if (!matchesEye)
 			return false;
 
-		// 排除睫毛、眉毛、眼睑、眼影以及二次元常见的半透明高光/泪光/角膜外层贴片
 		string[] excluded = ["eyelash", "lash", "eyebrow", "brow", "eyelid", "eyeshadow", "shadow",
 			"highlight", "eye_hi", "eyehi", "gloss", "tear", "wet", "cornea", "light", "over", "shine", "spec", "glass", "lens"];
 		foreach (var ex in excluded)
