@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 using System.Windows.Shapes;
+using HD2ModelStudio.App.Rendering;
 using HD2ModelStudio.Core;
 using HD2SourceMigration.IasConversion;
 using HD2SourceMigration.IasPackaging;
@@ -23,6 +24,7 @@ public partial class MainWindow
 	private string? regionCandidateStageDir;
 	private string? regionOriginalZipPath;
 	private IasPhysicsScene? regionBaselineClip;
+	private IasPreviewMaterials.TextureSet? regionBaselineTextures;
 	private bool regionBoxDragging;
 	private Point regionBoxStart;
 	private Rectangle? regionMarquee;
@@ -47,6 +49,7 @@ public partial class MainWindow
 			pendingRegions.Clear();
 			regionSourceModelPath = null;
 			regionBaselineClip = null;
+			regionBaselineTextures = null;
 			UpdateRegionControls();
 			return;
 		}
@@ -58,6 +61,7 @@ public partial class MainWindow
 		if (currentIasPackage is { } pkg && !string.Equals(pkg.SourcePath, regionCandidateZip, StringComparison.OrdinalIgnoreCase))
 		{
 			regionBaselineClip = null;
+			regionBaselineTextures = null;
 		}
 
 		_ = BuildRegionSelectionAsync(scene);
@@ -489,7 +493,10 @@ public partial class MainWindow
 			}
 
 			if (regionBaselineClip is null && clip is not null && !string.Equals(currentIasPackage?.SourcePath, regionCandidateZip, StringComparison.OrdinalIgnoreCase))
+			{
 				regionBaselineClip = clip;
+				regionBaselineTextures = textures;
+			}
 			regionCandidateZip = candidateZip;
 			regionCandidateStageDir = tempOut;
 			vm.AppendLog($"选区物理候选包已生成：{candidateZip}");
@@ -542,6 +549,7 @@ public partial class MainWindow
 			regionCandidateZip = null;
 			regionCandidateStageDir = null;
 			regionBaselineClip = null;
+			regionBaselineTextures = null;
 			if (clip is not null)
 				UpdateViewportLabelsForCurrentClip(clip);
 			UpdateRegionControls();
@@ -563,6 +571,7 @@ public partial class MainWindow
 		regionCandidateZip = null;
 		regionCandidateStageDir = null;
 		regionBaselineClip = null;
+		regionBaselineTextures = null;
 		UpdateRegionControls();
 		if (!string.IsNullOrWhiteSpace(backTo) && File.Exists(backTo))
 		{

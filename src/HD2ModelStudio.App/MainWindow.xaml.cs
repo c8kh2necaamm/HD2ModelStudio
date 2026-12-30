@@ -267,6 +267,7 @@ public partial class MainWindow : Window
 		if (!string.IsNullOrWhiteSpace(bindRegionSourcePath))
 		{
 			regionBaselineClip = null;
+			regionBaselineTextures = null;
 			regionCandidateZip = null;
 			regionSourceModelPath = IsPmxSourceCandidate(bindRegionSourcePath)
 				? bindRegionSourcePath
@@ -275,6 +276,7 @@ public partial class MainWindow : Window
 		else if (!keepRegionSource)
 		{
 			regionBaselineClip = null;
+			regionBaselineTextures = null;
 			regionCandidateZip = null;
 			regionSourceModelPath = null;
 		}
@@ -772,7 +774,7 @@ public partial class MainWindow : Window
 		var direction = camera.LookDirection;
 		var marker = stepMarker?.Frame == index ? stepMarker : null;
 
-		Rendered RenderSide(bool candidate, bool walkOnly = false, IasPhysicsScene? sceneOverride = null)
+		Rendered RenderSide(bool candidate, bool walkOnly = false, IasPhysicsScene? sceneOverride = null, IasPreviewMaterials.TextureSet? texturesOverride = null)
 		{
 			var target = sceneOverride ?? current;
 			var sideIndex = Math.Clamp(index, 0, Math.Max(0, target.Count - 1));
@@ -794,9 +796,12 @@ public partial class MainWindow : Window
 			var sideWeights = sceneOverride is null
 				? (candidate ? weights : originalWeights)
 				: (weights is not null ? target.Weights : null);
+			var sidePaint = sceneOverride is null
+				? paint
+				: (paint is not null ? (texturesOverride ?? paint) : null);
 
 			return new(
-				BuildPhysicsModelGroup(pose, candidate, token, sideWeights, paint, direction),
+				BuildPhysicsModelGroup(pose, sceneOverride is null && candidate, token, sideWeights, sidePaint, direction),
 				guides,
 				intersections,
 				pose,
@@ -817,11 +822,12 @@ public partial class MainWindow : Window
 			var baselineClip = regionBaselineClip is not null && !ReferenceEquals(regionBaselineClip, current)
 				? regionBaselineClip
 				: null;
+			var baselineTextures = regionBaselineTextures;
 			bool renderBind = lastBind != current || lastDisplay != revision;
 			var (scene, baseline) = await Task.Run(() =>
 			{
 				var reference = baselineClip is not null
-					? RenderSide(true, walkOnly: false, sceneOverride: baselineClip)
+					? RenderSide(true, walkOnly: false, sceneOverride: baselineClip, texturesOverride: baselineTextures)
 					: current.HasWalkReference
 						? RenderSide(false, walkOnly: true)
 						: renderBind
