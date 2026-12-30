@@ -105,7 +105,7 @@ internal static class WristSeam
 			handRadius / armRadius is < .6 or > 1.67) return null;
 		int[]? best = null;
 		double least = double.MaxValue;
-		foreach (var ring in new[] { arm, arm.Reverse().ToArray() })
+		foreach (var ring in new[] { arm, Enumerable.Reverse(arm).ToArray() })
 			for (int shift = 0; shift < n; shift++)
 			{
 				double sum = 0;
