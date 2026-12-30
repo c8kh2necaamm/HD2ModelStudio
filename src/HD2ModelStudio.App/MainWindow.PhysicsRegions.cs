@@ -22,6 +22,7 @@ public partial class MainWindow
 	private string? regionCandidateZip;
 	private string? regionCandidateStageDir;
 	private string? regionOriginalZipPath;
+	private IasPhysicsScene? regionBaselineClip;
 	private bool regionBoxDragging;
 	private Point regionBoxStart;
 	private Rectangle? regionMarquee;
@@ -45,15 +46,17 @@ public partial class MainWindow
 		{
 			pendingRegions.Clear();
 			regionSourceModelPath = null;
+			regionBaselineClip = null;
 			UpdateRegionControls();
 			return;
 		}
 
 		EnsureRegionMarksAttached();
 
-		// Load saved recipe/regions from the opened IAS zip metadata if switching packages
+		// Switching to a non-candidate package resets the baseline comparison and re-binds the source model path.
 		if (currentIasPackage is { } pkg && !string.Equals(pkg.SourcePath, regionCandidateZip, StringComparison.OrdinalIgnoreCase))
 		{
+			regionBaselineClip = null;
 			regionSourceModelPath = IsPmxSourceCandidate(vm.CurrentSourcePath)
 				? vm.CurrentSourcePath
 				: null;
@@ -69,6 +72,7 @@ public partial class MainWindow
 			var built = await Task.Run(() => new IasPhysicsSelection(scene.Model, lifetime.Token), lifetime.Token);
 			if (clip != scene) return;
 			regionSelection = built;
+			UpdateViewportLabelsForCurrentClip(scene);
 			UpdateRegionControls();
 		}
 		catch (OperationCanceledException) { }
@@ -142,6 +146,29 @@ public partial class MainWindow
 		{
 			Stage.Cursor = Cursors.Cross;
 		}
+		if (clip is not null)
+			UpdateViewportLabelsForCurrentClip(clip);
+	}
+
+	private void UpdateViewportLabelsForCurrentClip(IasPhysicsScene current)
+	{
+		bool hasRegionBaseline = regionBaselineClip is not null && !ReferenceEquals(regionBaselineClip, current);
+		LeftLabel.Text = hasRegionBaseline
+			? "原来"
+			: current.HasComparison
+				? "原版回放"
+				: current.HasWalkReference
+					? "步行参考"
+					: "绑定姿势";
+		if (regionSelection is not null && (PickModeBtn?.IsChecked == true || BoxModeBtn?.IsChecked == true))
+			LeftLabel.Text += " · 在这里选区域";
+		RightLabel.Text = hasRegionBaseline
+			? "调整后"
+			: current.PreviewOnlyReason != null
+				? "补链试算 · 只读"
+				: current.Improved
+					? "候选回放"
+					: "物理回放";
 	}
 
 	private void OnClearRegionPickClick(object sender, RoutedEventArgs e)
@@ -406,7 +433,7 @@ public partial class MainWindow
 		}
 
 		var sourcePath = regionSourceModelPath;
-		if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
+		if (string.IsNullOrWhiteSpace(sourcePath) || (!File.Exists(sourcePath) && !Directory.Exists(sourcePath)))
 		{
 			var dlg = new Microsoft.Win32.OpenFileDialog
 			{
@@ -467,6 +494,8 @@ public partial class MainWindow
 				return;
 			}
 
+			if (regionBaselineClip is null && clip is not null && !string.Equals(currentIasPackage?.SourcePath, regionCandidateZip, StringComparison.OrdinalIgnoreCase))
+				regionBaselineClip = clip;
 			regionCandidateZip = candidateZip;
 			regionCandidateStageDir = tempOut;
 			vm.AppendLog($"选区物理候选包已生成：{candidateZip}");
@@ -514,9 +543,18 @@ public partial class MainWindow
 			File.Copy(regionCandidateZip, dlg.FileName, overwrite: true);
 			vm.AppendLog($"已导出选区物理成品：{dlg.FileName}");
 			SetBottomStatusText($"✓ 已导出选区物理成品：{System.IO.Path.GetFileName(dlg.FileName)}", dlg.FileName);
+			var stageToClean = regionCandidateStageDir;
 			regionOriginalZipPath = dlg.FileName;
 			regionCandidateZip = null;
+			regionCandidateStageDir = null;
+			regionBaselineClip = null;
+			if (clip is not null)
+				UpdateViewportLabelsForCurrentClip(clip);
 			UpdateRegionControls();
+			if (!string.IsNullOrWhiteSpace(stageToClean) && Directory.Exists(stageToClean))
+			{
+				try { Directory.Delete(stageToClean, recursive: true); } catch { }
+			}
 		}
 		catch (Exception ex)
 		{
@@ -530,6 +568,7 @@ public partial class MainWindow
 		var stageToClean = regionCandidateStageDir;
 		regionCandidateZip = null;
 		regionCandidateStageDir = null;
+		regionBaselineClip = null;
 		UpdateRegionControls();
 		if (!string.IsNullOrWhiteSpace(backTo) && File.Exists(backTo))
 		{
@@ -557,6 +596,18 @@ public partial class MainWindow
 			return false;
 		if (ext.Equals(".pmx", StringComparison.OrdinalIgnoreCase))
 			return true;
+		if (ExternalArchiveStaging.IsExternalArchive(path))
+		{
+			try
+			{
+				var extracted = ExternalArchiveStaging.EnsureExtractedDirectory(path);
+				return PmxLooseSourceStaging.DirectoryContainsLoosePmx(extracted);
+			}
+			catch
+			{
+				return false;
+			}
+		}
 		try
 		{
 			var fmt = SourceAssetArchive.DescribeSourceFormat(path);

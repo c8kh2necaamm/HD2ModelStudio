@@ -393,8 +393,7 @@ public partial class MainWindow : Window
 			Timeline.Maximum = Math.Max(0, result.Count - 1);
 			playTimer.Interval = TimeSpan.FromSeconds(Math.Max(0.015, result.Interval));
 
-			LeftLabel.Text = result.HasComparison ? "原版回放" : result.HasWalkReference ? "步行参考" : "绑定姿势";
-			RightLabel.Text = result.PreviewOnlyReason != null ? "补链试算 · 只读" : result.Improved ? "候选回放" : "物理回放";
+			UpdateViewportLabelsForCurrentClip(result);
 			Metrics.Text = $"{currentIasPackage?.DisplayName}  ·  {result.Chains} 条链  ·  {result.Bones} 个骨槽  ·  {result.Colliders} 个碰撞体";
 			if (result.Actions > 1)
 				Metrics.Text += $"  ·  {result.Rounds} 轮 / {result.Trials} 组试算";
@@ -756,25 +755,31 @@ public partial class MainWindow : Window
 		var direction = camera.LookDirection;
 		var marker = stepMarker?.Frame == index ? stepMarker : null;
 
-		Rendered RenderSide(bool candidate, bool walkOnly = false)
+		Rendered RenderSide(bool candidate, bool walkOnly = false, IasPhysicsScene? sceneOverride = null)
 		{
-			IasFitModel Pose(int t) => walkOnly ? current.WalkFrame(t, token) : current.Frame(t, token, candidate);
-			var pose = Pose(index);
-			var intersections = contacts || stretch ? current.Contacts(pose, token) : null;
+			var target = sceneOverride ?? current;
+			var sideIndex = Math.Clamp(index, 0, Math.Max(0, target.Count - 1));
+			IasFitModel Pose(int t) => walkOnly ? target.WalkFrame(t, token) : target.Frame(t, token, candidate);
+			var pose = Pose(sideIndex);
+			var intersections = contacts || stretch ? target.Contacts(pose, token) : null;
 			var guides = !walkOnly && (bones || capsules || levers)
-				? current.Lines(index, candidate).Where(l => l.Radius > 0 ? capsules : l.Lever ? levers : bones).ToArray()
+				? target.Lines(sideIndex, candidate).Where(l => l.Radius > 0 ? capsules : l.Lever ? levers : bones).ToArray()
 				: [];
 
 			IasPhysicsLine? step = null;
-			if (marker != null && index >= 2)
+			if (marker != null && sideIndex >= 2)
 			{
-				var prior = Pose(index - 2);
+				var prior = Pose(sideIndex - 2);
 				step = new(prior.Meshes[marker.Mesh].Points[marker.Vertex],
 					pose.Meshes[marker.Mesh].Points[marker.Vertex], 0);
 			}
 
+			var sideWeights = sceneOverride is null
+				? (candidate ? weights : originalWeights)
+				: (ShowWeights.IsChecked == true ? target.Weights : null);
+
 			return new(
-				BuildPhysicsModelGroup(pose, candidate, token, candidate ? weights : originalWeights, paint, direction),
+				BuildPhysicsModelGroup(pose, candidate, token, sideWeights, paint, direction),
 				guides,
 				intersections,
 				pose,
@@ -792,18 +797,23 @@ public partial class MainWindow : Window
 
 		try
 		{
+			var baselineClip = regionBaselineClip is not null && !ReferenceEquals(regionBaselineClip, current)
+				? regionBaselineClip
+				: null;
 			bool renderBind = lastBind != current || lastDisplay != revision;
 			var (scene, baseline) = await Task.Run(() =>
 			{
-				var reference = current.HasWalkReference
-					? RenderSide(false, walkOnly: true)
-					: renderBind
-						? new Rendered(
-							BuildPhysicsModelGroup(current.Model, false, token, originalWeights, paint, direction),
-							[],
-							null,
-							current.Model)
-						: null;
+				var reference = baselineClip is not null
+					? RenderSide(true, walkOnly: false, sceneOverride: baselineClip)
+					: current.HasWalkReference
+						? RenderSide(false, walkOnly: true)
+						: renderBind
+							? new Rendered(
+								BuildPhysicsModelGroup(current.Model, false, token, originalWeights, paint, direction),
+								[],
+								null,
+								current.Model)
+							: null;
 				return (RenderSide(true), reference);
 			}, token);
 
@@ -1102,6 +1112,8 @@ public partial class MainWindow : Window
 	private void OnStageLostCapture(object sender, MouseEventArgs e)
 	{
 		stagePanning = false;
+		regionBoxDragging = false;
+		ClearMarquee();
 	}
 
 	private void OnStageWheel(object sender, MouseWheelEventArgs e)

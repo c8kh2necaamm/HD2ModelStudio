@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.44
+- **修复 `.rar` / `.7z` 拖入 PMX 源模型识别与重复弹框**（`MainWindow.PhysicsRegions.cs`）：`IsPmxSourceCandidate` 现先识别 `ExternalArchiveStaging.IsExternalArchive(path)` 并复用 `.done` 解包缓存检查 `.pmx`，消除误报「选区物理仅支持 PMX 源模型」与「生成预览」重复弹框选包；同时 `OnRegenerateRegionsClick` 兼容散装 `.pmx` 文件夹判空（`!Directory.Exists`）。
+- **选区预览改为左右对比回放**（`MainWindow.PhysicsRegions.cs` / `MainWindow.xaml.cs`，对齐上游 `HD2ModManager v1.2.0`）：生成候选包后保留原包 `IasPhysicsScene` 作为 `baseline`，左侧视口实时播放 **`原来`**（开启圈选时追加 `· 在这里选区域`），右侧视口实时播放 **`调整后`**。
+- **清理细节状态与临时目录**：`OnStageLostCapture` 中重置 `regionBoxDragging` 并调用 `ClearMarquee()`；`OnExportRegionCandidateClick` 导出成品后同步删除并清空 `regionCandidateStageDir`。
+
 ## v0.3.43
 - **精简 Release 发布包体积（移除 `*.pdb`）**（`HD2ModelStudio.App.csproj`）：关闭 Release 调试符号输出并在 `Publish` 后自动清理 `libSkiaSharp.pdb`（约 97 MB）及各依赖的 `*.pdb` 调试符号文件，不影响任何运行功能。
 
