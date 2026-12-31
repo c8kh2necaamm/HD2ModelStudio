@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using HD2SourceModel;
@@ -37,13 +38,75 @@ public static class ExternalArchiveStaging
 		if (!IsExternalArchive(fullPath))
 			return fullPath;
 
+		var extractRoot = EnsureExtractedWithCache(fullPath, "archive_extract", "archive", (rootFull, rootPrefix) =>
+		{
+			try
+			{
+				using var archive = ArchiveFactory.OpenArchive(fullPath);
+				foreach (var entry in archive.Entries)
+				{
+					if (entry.IsDirectory || string.IsNullOrWhiteSpace(entry.Key))
+						continue;
+
+					var targetPath = ResolveSafeTargetPath(rootFull, rootPrefix, entry.Key);
+					var targetDir = Path.GetDirectoryName(targetPath);
+					if (!string.IsNullOrWhiteSpace(targetDir))
+						Directory.CreateDirectory(targetDir);
+
+					entry.WriteToFile(targetPath, new ExtractionOptions
+					{
+						ExtractFullPath = false,
+						Overwrite = true,
+					});
+				}
+			}
+			catch (Exception ex)
+			{
+				throw new InvalidDataException($"无法解压 {Path.GetFileName(fullPath)}：{ex.Message}（暂不支持加密压缩包）。", ex);
+			}
+		});
+
+		return ResolveExtractedTarget(extractRoot);
+	}
+
+	/// <summary>
+	/// 将 .zip 压缩包按指纹缓存解压到 data\temp\patch_extract\ 并返回解压根目录。
+	/// </summary>
+	public static string EnsureZipExtractedDirectory(string sourcePath, CancellationToken ct = default)
+	{
+		var fullPath = Path.GetFullPath(sourcePath);
+		return EnsureExtractedWithCache(fullPath, "patch_extract", "patch_mod", (rootFull, rootPrefix) =>
+		{
+			using var archive = ZipFile.OpenRead(fullPath);
+			foreach (var entry in archive.Entries)
+			{
+				ct.ThrowIfCancellationRequested();
+				if (string.IsNullOrEmpty(entry.Name))
+					continue;
+
+				var targetPath = ResolveSafeTargetPath(rootFull, rootPrefix, entry.FullName);
+				var targetDir = Path.GetDirectoryName(targetPath);
+				if (!string.IsNullOrWhiteSpace(targetDir))
+					Directory.CreateDirectory(targetDir);
+
+				entry.ExtractToFile(targetPath, overwrite: true);
+			}
+		});
+	}
+
+	private static string EnsureExtractedWithCache(
+		string fullPath,
+		string cacheSubfolder,
+		string fallbackName,
+		Action<string, string> extractEntries)
+	{
 		lock (ExtractLock)
 		{
 			var info = new FileInfo(fullPath);
 			var fingerprint = $"{fullPath}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
 			var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint)))[..12].ToLowerInvariant();
-			var baseName = ExportNameFormatter.SanitizeFileName(ExportNameFormatter.GetOriginalSourceName(fullPath), "archive");
-			var extractRoot = Path.Combine(PortablePaths.TempRoot, "archive_extract", $"{baseName}_{hash}");
+			var baseName = ExportNameFormatter.SanitizeFileName(ExportNameFormatter.GetOriginalSourceName(fullPath), fallbackName);
+			var extractRoot = Path.Combine(PortablePaths.TempRoot, cacheSubfolder, $"{baseName}_{hash}");
 			var doneMarker = extractRoot + ".done";
 
 			if (!File.Exists(doneMarker) || !Directory.Exists(extractRoot))
@@ -59,42 +122,30 @@ public static class ExternalArchiveStaging
 					+ Path.DirectorySeparatorChar;
 				try
 				{
-					using var archive = ArchiveFactory.OpenArchive(fullPath);
-					foreach (var entry in archive.Entries)
-					{
-						if (entry.IsDirectory || string.IsNullOrWhiteSpace(entry.Key))
-							continue;
-
-						var normalizedKey = entry.Key.Replace('\\', Path.DirectorySeparatorChar)
-							.Replace('/', Path.DirectorySeparatorChar)
-							.TrimStart(Path.DirectorySeparatorChar);
-						var targetPath = Path.GetFullPath(Path.Combine(rootFull, normalizedKey));
-						if (!targetPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
-							throw new InvalidDataException($"压缩包内包含越界路径：{entry.Key}");
-
-						var targetDir = Path.GetDirectoryName(targetPath);
-						if (!string.IsNullOrWhiteSpace(targetDir))
-							Directory.CreateDirectory(targetDir);
-
-						entry.WriteToFile(targetPath, new ExtractionOptions
-						{
-							ExtractFullPath = false,
-							Overwrite = true,
-						});
-					}
-
+					extractEntries(rootFull, rootPrefix);
 					File.WriteAllText(doneMarker, "ok");
 				}
-				catch (Exception ex)
+				catch
 				{
 					try { if (File.Exists(doneMarker)) File.Delete(doneMarker); } catch { }
 					try { Directory.Delete(extractRoot, recursive: true); } catch { }
-					throw new InvalidDataException($"无法解压 {Path.GetFileName(fullPath)}：{ex.Message}（暂不支持加密压缩包）。", ex);
+					throw;
 				}
 			}
 
-			return ResolveExtractedTarget(extractRoot);
+			return extractRoot;
 		}
+	}
+
+	private static string ResolveSafeTargetPath(string rootFull, string rootPrefix, string entryKey)
+	{
+		var normalizedKey = entryKey.Replace('\\', Path.DirectorySeparatorChar)
+			.Replace('/', Path.DirectorySeparatorChar)
+			.TrimStart(Path.DirectorySeparatorChar);
+		var targetPath = Path.GetFullPath(Path.Combine(rootFull, normalizedKey));
+		if (!targetPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
+			throw new InvalidDataException($"压缩包内包含越界路径：{entryKey}");
+		return targetPath;
 	}
 
 	private static string ResolveExtractedTarget(string extractRoot)

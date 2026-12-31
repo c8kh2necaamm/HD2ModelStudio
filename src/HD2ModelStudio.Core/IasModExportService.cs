@@ -407,54 +407,8 @@ public sealed class IasModExportService
 
 		if (fullPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
 		{
-			var info = new FileInfo(fullPath);
-			var fingerprint = $"{fullPath}|{info.Length}|{info.LastWriteTimeUtc.Ticks}";
-			var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(fingerprint)))[..12].ToLowerInvariant();
-			var baseName = ExportNameFormatter.SanitizeFileName(ExportNameFormatter.GetOriginalSourceName(fullPath), "patch_mod");
-			var extractRoot = Path.Combine(PortablePaths.TempRoot, "patch_extract", $"{baseName}_{hash}");
-			var doneMarker = extractRoot + ".done";
-
-			if (!File.Exists(doneMarker) || !Directory.Exists(extractRoot))
-			{
-				if (Directory.Exists(extractRoot))
-				{
-					try { Directory.Delete(extractRoot, recursive: true); } catch { }
-				}
-
-				Directory.CreateDirectory(extractRoot);
-				var rootFull = Path.GetFullPath(extractRoot);
-				var rootPrefix = rootFull.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-					+ Path.DirectorySeparatorChar;
-				try
-				{
-					progress?.Report($"正在解压普通 Mod：{Path.GetFileName(fullPath)}...");
-					using var archive = ZipFile.OpenRead(fullPath);
-					foreach (var entry in archive.Entries)
-					{
-						ct.ThrowIfCancellationRequested();
-						if (string.IsNullOrEmpty(entry.Name))
-							continue;
-						var normalizedKey = entry.FullName.Replace('\\', Path.DirectorySeparatorChar)
-							.Replace('/', Path.DirectorySeparatorChar)
-							.TrimStart(Path.DirectorySeparatorChar);
-						var targetPath = Path.GetFullPath(Path.Combine(rootFull, normalizedKey));
-						if (!targetPath.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase))
-							throw new InvalidDataException($"压缩包内包含越界路径：{entry.FullName}");
-						var targetDir = Path.GetDirectoryName(targetPath);
-						if (!string.IsNullOrWhiteSpace(targetDir))
-							Directory.CreateDirectory(targetDir);
-						entry.ExtractToFile(targetPath, overwrite: true);
-					}
-					File.WriteAllText(doneMarker, "ok");
-				}
-				catch
-				{
-					try { if (File.Exists(doneMarker)) File.Delete(doneMarker); } catch { }
-					try { Directory.Delete(extractRoot, recursive: true); } catch { }
-					throw;
-				}
-			}
-
+			progress?.Report($"正在解压普通 Mod：{Path.GetFileName(fullPath)}...");
+			var extractRoot = ExternalArchiveStaging.EnsureZipExtractedDirectory(fullPath, ct);
 			return FindPatchDirectory(extractRoot)
 				?? throw new InvalidDataException($"在压缩包中未找到 *.patch_* 补丁文件：{Path.GetFileName(fullPath)}");
 		}

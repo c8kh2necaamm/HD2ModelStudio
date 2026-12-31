@@ -507,8 +507,15 @@ public partial class MainWindow
 				regionBaselinePart = clip.Subject;
 				regionBaselineMotionIndex = Math.Max(0, Motion.SelectedIndex);
 			}
+			var oldStageDir = regionCandidateStageDir;
 			regionCandidateZip = candidateZip;
 			regionCandidateStageDir = tempOut;
+			if (!string.IsNullOrWhiteSpace(oldStageDir)
+				&& !string.Equals(oldStageDir, tempOut, StringComparison.OrdinalIgnoreCase)
+				&& Directory.Exists(oldStageDir))
+			{
+				try { Directory.Delete(oldStageDir, recursive: true); } catch { }
+			}
 			vm.AppendLog($"选区物理候选包已生成：{candidateZip}");
 			await LoadIasPhysicsPackageAsync(candidateZip, keepRegionSource: true);
 		}
