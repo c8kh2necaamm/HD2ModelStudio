@@ -85,8 +85,6 @@ public partial class MainWindow : Window
 		Before.SizeChanged += (_, _) => UpdateCamera();
 
 		vm.PackageAsZip = settings.ExportAsZipByDefault;
-		vm.DisableEyeDilation = settings.DisableEyeDilation;
-		vm.ForceOpaqueEyeMaterials = settings.ForceOpaqueEyeMaterials;
 		vm.HeadScale = settings.HeadScale;
 		vm.IrisScale = settings.IrisScale;
 		var ver = typeof(MainWindow).Assembly.GetName().Version;
@@ -2376,8 +2374,6 @@ public partial class MainWindow : Window
 		settings.LastOrdinaryOutputDirectory = StudioSettings.NormalizeExportDirectoryForSave(vm.OrdinaryOutputDirectory, PortablePaths.OrdinaryExportsRoot);
 		settings.LastIasOutputDirectory = StudioSettings.NormalizeExportDirectoryForSave(vm.IasOutputDirectory, PortablePaths.IasExportsRoot);
 		settings.ExportAsZipByDefault = vm.PackageAsZip;
-		settings.DisableEyeDilation = vm.DisableEyeDilation;
-		settings.ForceOpaqueEyeMaterials = vm.ForceOpaqueEyeMaterials;
 		settings.HeadScale = vm.HeadScale;
 		settings.IrisScale = vm.IrisScale;
 		settings.Save();

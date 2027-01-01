@@ -21,8 +21,6 @@ public sealed class StudioSettings
 	public bool AllowSystemPythonFallback { get; set; }
 	public bool PreferChineseLocalization { get; set; } = true;
 	public bool ExportAsZipByDefault { get; set; } = true;
-	public bool DisableEyeDilation { get; set; }
-	public bool ForceOpaqueEyeMaterials { get; set; }
 	public double HeadScale { get; set; } = 8.0 / 7.0;
 	public double IrisScale { get; set; } = 1.0;
 	public string TextureEncodingDevice { get; set; } = "auto";
