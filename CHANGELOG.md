@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.3.48
+- **取消眼球选项持久化**（`StudioSettings.cs` / `MainWindow.xaml.cs`）：移除 `DisableEyeDilation`（禁用眼球瞳孔放大）与 `ForceOpaqueEyeMaterials`（强制眼球材质不透明）的 `settings.json` 字段、启动读取与导出保存写入，每次启动固定为未勾选。
+- **同步 `lilToon` 调色面板适配**（`IasEditorWindow.cs`，对齐 `HD2ModManager v1.2.1`）：
+  - 接入 `ToneScale.Relative`，在 `lilToon` 模式下将默认原图亮度/饱和度显示为 `1.00`，滑块范围与读写均经过 `ShowBrightness` / `ReadBrightness` 换算。
+  - 按 `AnimeTone.HasExposure(outfit)` 在 `lilToon` 模式下自动隐藏「自动曝光补偿」。
+  - 区分标题与重置按钮文案：`lilToon` 显示「lilToon 渲染」/「恢复 lilToon 默认值」，旧版动漫材质显示「旧版动漫材质」/「恢复旧版动漫材质默认值」。
+- **共用压缩包缓存解压逻辑与清理旧临时目录**（`ExternalArchiveStaging.cs` / `IasModExportService.cs` / `MainWindow.PhysicsRegions.cs`）：抽出共用的指纹缓存解压、加锁与 Zip-Slip 越界校验，`IasModExportService` 的 `.zip` 解压改为复用 `EnsureZipExtractedDirectory`（`IsExternalArchive` 仍仅限 `.rar`/`.7z`）；`OnRegenerateRegionsClick` 在写入新 `tempOut` 前删除上一次的 `regionCandidateStageDir`。
+
 ## v0.3.47
 - **更新文案与 `README.md`**（`MainWindow.xaml` / `MainWindow.PhysicsRegions.cs` / `README.md`）：
   - `高质量物理` 复选框文案与 ToolTip 去掉仅限 PMX 的旧说明，对齐 `HD2ModManager v1.2.1`（适用于 PMX 及无原生物理骨骼的 VRM / FBX / VRChat / GLB）。
