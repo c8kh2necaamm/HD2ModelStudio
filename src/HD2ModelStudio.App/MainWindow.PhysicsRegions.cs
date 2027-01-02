@@ -444,7 +444,7 @@ public partial class MainWindow
 			var dlg = new Microsoft.Win32.OpenFileDialog
 			{
 				Title = "选择该角色对应的原始模型（PMX / GLB / FBX / VRM / UnityPackage 或压缩包）",
-				Filter = "支持的源模型 (*.pmx;*.glb;*.fbx;*.vrm;*.unitypackage;*.zip;*.rar;*.7z)|*.pmx;*.glb;*.fbx;*.vrm;*.unitypackage;*.zip;*.rar;*.7z|所有文件 (*.*)|*.*"
+				Filter = "支持的源模型 (*.pmx;*.blend;*.glb;*.fbx;*.vrm;*.unitypackage;*.zip;*.rar;*.7z)|*.pmx;*.blend;*.glb;*.fbx;*.vrm;*.unitypackage;*.zip;*.rar;*.7z|所有文件 (*.*)|*.*"
 			};
 			if (dlg.ShowDialog(this) != true)
 				return;
@@ -612,7 +612,8 @@ public partial class MainWindow
 			|| ext.Equals(".glb", StringComparison.OrdinalIgnoreCase)
 			|| ext.Equals(".fbx", StringComparison.OrdinalIgnoreCase)
 			|| ext.Equals(".vrm", StringComparison.OrdinalIgnoreCase)
-			|| ext.Equals(".unitypackage", StringComparison.OrdinalIgnoreCase))
+			|| ext.Equals(".unitypackage", StringComparison.OrdinalIgnoreCase)
+			|| ext.Equals(".blend", StringComparison.OrdinalIgnoreCase))
 			return true;
 		if (ExternalArchiveStaging.IsExternalArchive(path))
 		{
@@ -621,7 +622,7 @@ public partial class MainWindow
 				var extracted = ExternalArchiveStaging.EnsureExtractedDirectory(path);
 				return PmxLooseSourceStaging.DirectoryContainsLoosePmx(extracted)
 					|| Directory.EnumerateFiles(extracted, "*.*", SearchOption.AllDirectories)
-						.Any(f => System.IO.Path.GetExtension(f).ToLowerInvariant() is ".glb" or ".fbx" or ".vrm" or ".unitypackage");
+						.Any(f => System.IO.Path.GetExtension(f).ToLowerInvariant() is ".blend" or ".glb" or ".fbx" or ".vrm" or ".unitypackage");
 			}
 			catch
 			{

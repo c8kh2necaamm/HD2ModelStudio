@@ -104,7 +104,7 @@
                                             <TextBlock Text="支持导入格式" Foreground="{StaticResource AccentGoldBrush}" FontSize="11.5" FontWeight="SemiBold" Margin="0,0,0,5" />
                                             <TextBlock Text="• .vpk / .gma / GMod 散装目录（Source / L4D2）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
                                             <TextBlock Text="• .pmx / 散装 PMX 目录（MMD / 模之屋）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
-                                            <TextBlock Text="• .vrm / .fbx / .unitypackage / .glb（人形或静态 GLB 2.0）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
+                                            <TextBlock Text="• .vrm / .fbx / .unitypackage / .glb / .blend（需 Blender 5.3）" Foreground="{StaticResource TextPrimaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,3" />
                                             <TextBlock Text="提示：PMX 及无原生物理的 VRM/FBX/VRChat/GLB 均支持自动布料物理、圈选调整与「高质量物理」开关。" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10.5" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Border>

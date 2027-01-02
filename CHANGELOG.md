@@ -1,12 +1,18 @@
 # Changelog
 
+## v0.3.49
+- **同步上游 `HD2ModManager v1.2.2` 到 `vendor/HD2ModManager/`**：新增 11 个底层文件（`IasHemClearance.cs`、`IasStance.cs`、`PatchExtractor.Stance.cs`、`ias_blink.py`、`ias_unit_identity.py`、`EncodedTextureCache.cs`、`OpacityEdgeFade.cs`、`BlenderLocator.cs`、`BlenderProject.cs`、`blend_export.py`、`kkbp_layers.py`），干净覆盖 27 个文件、三方合并 4 个文件；`Bc7Encoder.cs` 同时保留上游编码缓存与本地 POT 缩放，`IasPreviewPython.cs` 保留本地便携提示。
+- **重做「依赖管理」弹窗（固定 4 列按钮轨道）并新增 Blender 5.3 / IAS Generator 目录选择**（`RuntimeDependenciesWindow.xaml` / `.xaml.cs`）：
+  - 第 2 项 `IAS Generator` 新增 **`选择目录`**（支持选目标或上层目录自动定位），写入 `data\settings.json` 的 `CustomGeneratorDirectory`。
+  - 第 4 项下新增 **`5. Blender 5.3（可选 · 仅导入 .blend）`**，提供 **`清除选择`**（仅清除手动路径，不删本机文件）、**`选择目录`**（支持选上层目录并硬校验 Blender `5.3`）与 **`打开目录`**，写入 `data\settings.json` 的 `CustomBlenderPath`。
+  - 彻底便携化 `BlenderLocator.cs`：移除 `%LocalAppData%\HD2ModManager\blender.path` 缓存、Windows 注册表扫描与 `HD2_BLENDER` 环境变量读取，缓存改为 `<AppDir>\data\blender`；缺失 Blender 5.3 时提示前往「依赖管理」第 5 项选择。
+- **统一单次扫描识别器 `InputClassifier.cs`**（`MainWindow.xaml.cs` / `MainWindow.PhysicsRegions.cs`）：优先直判 `.hd2modelstudio.json`，按前 8 字节 Magic Bytes 识别 `.zip` / `.rar` / `.7z`，精确校验 `*.patch_*`（排除 `.gpu_resources` / `.stream`），支持 `.rar` / `.7z` 内 IAS 包与半套主包/配套包提示，并放开 `.blend` 后缀；保留多 VPK/GMA 自动配对优势。
+- **多角色合集包自动展开进批量队列**（`BatchExportService.cs` / `MainWindow.xaml.cs`）：`BatchJobItem` 新增 `ModelStem` 字段（去重键改为 `(SourcePath, ModelStem)`）；添加/扫描含多个角色入口的 GMod / VPK / PMX / VRChat 合集包时自动拆分为多条独立任务并带上角色名，批量导出时传入 `job.ModelStem`。
+
 ## v0.3.48
 - **取消眼球选项持久化**（`StudioSettings.cs` / `MainWindow.xaml.cs`）：移除 `DisableEyeDilation`（禁用眼球瞳孔放大）与 `ForceOpaqueEyeMaterials`（强制眼球材质不透明）的 `settings.json` 字段、启动读取与导出保存写入，每次启动固定为未勾选。
-- **同步 `lilToon` 调色面板适配**（`IasEditorWindow.cs`，对齐 `HD2ModManager v1.2.1`）：
-  - 接入 `ToneScale.Relative`，在 `lilToon` 模式下将默认原图亮度/饱和度显示为 `1.00`，滑块范围与读写均经过 `ShowBrightness` / `ReadBrightness` 换算。
-  - 按 `AnimeTone.HasExposure(outfit)` 在 `lilToon` 模式下自动隐藏「自动曝光补偿」。
-  - 区分标题与重置按钮文案：`lilToon` 显示「lilToon 渲染」/「恢复 lilToon 默认值」，旧版动漫材质显示「旧版动漫材质」/「恢复旧版动漫材质默认值」。
-- **共用压缩包缓存解压逻辑与清理旧临时目录**（`ExternalArchiveStaging.cs` / `IasModExportService.cs` / `MainWindow.PhysicsRegions.cs`）：抽出共用的指纹缓存解压、加锁与 Zip-Slip 越界校验，`IasModExportService` 的 `.zip` 解压改为复用 `EnsureZipExtractedDirectory`（`IsExternalArchive` 仍仅限 `.rar`/`.7z`）；`OnRegenerateRegionsClick` 在写入新 `tempOut` 前删除上一次的 `regionCandidateStageDir`。
+- **同步 `lilToon` 调色面板适配**（`IasEditorWindow.cs`，对齐 `HD2ModManager v1.2.1`）：接入 `ToneScale.Relative` 相对显示与读写换算（默认原图显示为 `1.00`）、按 `AnimeTone.HasExposure(outfit)` 在 `lilToon` 模式下隐藏「自动曝光补偿」，并区分「lilToon 渲染」/「旧版动漫材质」标题与重置按钮文案。
+- **共用压缩包缓存解压逻辑与清理旧临时目录**（`ExternalArchiveStaging.cs` / `IasModExportService.cs` / `MainWindow.PhysicsRegions.cs`）：抽出共用的指纹缓存解压、加锁与 Zip-Slip 越界校验，`IasModExportService` 改为复用 `EnsureZipExtractedDirectory`；`OnRegenerateRegionsClick` 在写入新 `tempOut` 前删除上一次的 `regionCandidateStageDir`。
 
 ## v0.3.47
 - **更新文案与 `README.md`**（`MainWindow.xaml` / `MainWindow.PhysicsRegions.cs` / `README.md`）：

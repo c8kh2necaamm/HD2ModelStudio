@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="可选便携运行环境管理 (runtime/)"
-        Width="820" Height="700"
+        Width="900" Height="710"
         Background="{StaticResource BgPrimaryBrush}"
         Foreground="{StaticResource TextPrimaryBrush}"
         WindowStartupLocation="CenterOwner"
@@ -11,135 +11,233 @@
     <Grid Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border Grid.Row="0" Background="{StaticResource BgElevatedBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,12">
+        <Border Grid.Row="0" Background="{StaticResource BgElevatedBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
                 <StackPanel Margin="0,0,12,0">
-                    <TextBlock Text="完全便携 · 全部依赖支持一键自动下载与离线复用" FontWeight="SemiBold" Foreground="{StaticResource AccentGoldBrush}" />
-                    <TextBlock Text="所有可选组件均安装在本程序目录的 runtime\ 下，不写入注册表或宿主环境变量。升级软件版本时，可直接将旧版整个 runtime\ 文件夹复制到新版目录复用，无需重新下载。"
-                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <TextBlock Text="完全便携 · 全部依赖支持自动下载与目录指定" FontWeight="SemiBold" Foreground="{StaticResource AccentGoldBrush}" />
+                    <TextBlock Text="默认组件位于本程序 runtime\ 下，不写入注册表或宿主环境变量。自定义路径仅保存在 data\settings.json；升级版本时可直接复制旧版 runtime\ 目录复用。"
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0" />
                 </StackPanel>
-                <Button Grid.Column="1" x:Name="InstallAllButton" Content="一键安装全部缺失依赖" Style="{StaticResource PrimaryButton}" Click="OnInstallAllClick" VerticalAlignment="Center" />
+                <Button Grid.Column="1" x:Name="InstallAllButton" Content="一键安装全部缺失依赖" Style="{StaticResource PrimaryButton}" Click="OnInstallAllClick" VerticalAlignment="Center" Height="30" Padding="14,0" />
             </Grid>
         </Border>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <!-- 列头：固定 4 列按钮轨道 -->
+        <Grid Grid.Row="1" Margin="12,0,12,5">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="342" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="组件与当前状态" Foreground="#738094" FontSize="10.5" />
+            <Grid Grid.Column="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="84" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="82" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="84" />
+                    <ColumnDefinition Width="6" />
+                    <ColumnDefinition Width="74" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="下载" Foreground="#738094" FontSize="10.5" HorizontalAlignment="Center" />
+                <TextBlock Grid.Column="2" Text="离线/重置" Foreground="#738094" FontSize="10.5" HorizontalAlignment="Center" />
+                <TextBlock Grid.Column="4" Text="手动指定" Foreground="#738094" FontSize="10.5" HorizontalAlignment="Center" />
+                <TextBlock Grid.Column="6" Text="目录" Foreground="#738094" FontSize="10.5" HorizontalAlignment="Center" />
+            </Grid>
+        </Grid>
+
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel>
                 <!-- 1. 便携 Python -->
-                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="5" Padding="10" Margin="0,0,0,8">
+                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="342" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,10,0">
-                            <TextBlock Text="1. 便携嵌入式 Python 3.12 + numpy + lupa（仅 IAS 导出）" FontWeight="SemiBold" />
-                            <TextBlock x:Name="PythonStatusText" Text="检测中..." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0" />
-                            <TextBlock x:Name="PythonPathText" Text="部署目录：runtime\python" Foreground="#7E95B0" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        <StackPanel>
+                            <TextBlock Text="1. 便携嵌入式 Python 3.12 + numpy + lupa（仅 IAS 导出）" FontWeight="SemiBold" FontSize="12.5" />
+                            <TextBlock x:Name="PythonStatusText" Text="检测中..." Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0" />
+                            <TextBlock x:Name="PythonPathText" Text="部署目录：runtime\python" Foreground="#7E95B0" FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="InstallPythonButton" Content="自动下载安装" Style="{StaticResource PrimaryButton}" Click="OnInstallPythonClick" Margin="0,0,6,0" />
-                            <Button Content="打开目录" Style="{StaticResource StudioButton}" Click="OnOpenPythonFolderClick" />
-                        </StackPanel>
+                        <Grid Grid.Column="2" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="82" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="74" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" x:Name="InstallPythonButton" Content="自动下载" Style="{StaticResource PrimaryButton}" Click="OnInstallPythonClick" Height="28" Padding="4,0" />
+                            <Button Grid.Column="6" Content="打开目录" Style="{StaticResource StudioButton}" Click="OnOpenPythonFolderClick" Height="28" Padding="4,0" />
+                        </Grid>
                     </Grid>
                 </Border>
 
                 <!-- 2. IAS Generator -->
-                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="5" Padding="10" Margin="0,0,0,8">
+                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="342" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,10,0">
-                            <TextBlock Text="2. IAS Generator（仅 IAS 导出 · 单包打包与脚本生成）" FontWeight="SemiBold" />
-                            <TextBlock x:Name="GeneratorStatusText" Text="检测中..." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0" />
-                            <TextBlock x:Name="GeneratorPathText" Text="部署目录：runtime\ias\generator" Foreground="#7E95B0" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        <StackPanel>
+                            <TextBlock Text="2. IAS Generator（仅 IAS 导出 · 单包打包与脚本生成）" FontWeight="SemiBold" FontSize="12.5" />
+                            <TextBlock x:Name="GeneratorStatusText" Text="检测中..." Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0" />
+                            <TextBlock x:Name="GeneratorPathText" Text="部署目录：runtime\ias\generator" Foreground="#7E95B0" FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="DownloadGeneratorButton" Content="自动下载" Style="{StaticResource PrimaryButton}" Click="OnDownloadGeneratorClick" Margin="0,0,6,0" />
-                            <Button Content="导入 ZIP..." Style="{StaticResource StudioButton}" Click="OnImportGeneratorZipClick" Margin="0,0,6,0" />
-                            <Button Content="打开目录" Style="{StaticResource StudioButton}" Click="OnOpenGeneratorFolderClick" />
-                        </StackPanel>
+                        <Grid Grid.Column="2" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="82" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="74" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" x:Name="DownloadGeneratorButton" Content="自动下载" Style="{StaticResource PrimaryButton}" Click="OnDownloadGeneratorClick" Height="28" Padding="4,0" />
+                            <Button Grid.Column="2" Content="导入 ZIP" Style="{StaticResource StudioButton}" Click="OnImportGeneratorZipClick" Height="28" Padding="4,0" />
+                            <Button Grid.Column="4" x:Name="SelectGeneratorDirButton" Content="选择目录" Style="{StaticResource StudioButton}" Click="OnSelectGeneratorDirClick" ToolTip="支持选择 generator 目录或其上层目录，程序自动定位" Height="28" Padding="4,0" />
+                            <Button Grid.Column="6" Content="打开目录" Style="{StaticResource StudioButton}" Click="OnOpenGeneratorFolderClick" Height="28" Padding="4,0" />
+                        </Grid>
                     </Grid>
                 </Border>
 
                 <!-- 3. AQSDK -->
-                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="5" Padding="10" Margin="0,0,0,8">
+                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="342" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,10,0">
-                            <TextBlock Text="3. HD2SDK-AQ-Edition（仅 IAS 导出 · 物理骨骼与骨架映射）" FontWeight="SemiBold" />
-                            <TextBlock x:Name="AqSdkStatusText" Text="检测中..." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0" />
-                            <TextBlock x:Name="AqSdkPathText" Text="部署目录：runtime\ias\aqsdk" Foreground="#7E95B0" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        <StackPanel>
+                            <TextBlock Text="3. HD2SDK-AQ-Edition（仅 IAS 导出 · 物理骨骼与骨架映射）" FontWeight="SemiBold" FontSize="12.5" />
+                            <TextBlock x:Name="AqSdkStatusText" Text="检测中..." Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0" />
+                            <TextBlock x:Name="AqSdkPathText" Text="部署目录：runtime\ias\aqsdk" Foreground="#7E95B0" FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="DownloadAqSdkButton" Content="自动下载" Style="{StaticResource PrimaryButton}" Click="OnDownloadAqSdkClick" Margin="0,0,6,0" />
-                            <Button Content="导入 ZIP..." Style="{StaticResource StudioButton}" Click="OnImportAqSdkZipClick" Margin="0,0,6,0" />
-                            <Button Content="打开目录" Style="{StaticResource StudioButton}" Click="OnOpenAqSdkFolderClick" />
-                        </StackPanel>
+                        <Grid Grid.Column="2" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="82" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="74" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" x:Name="DownloadAqSdkButton" Content="自动下载" Style="{StaticResource PrimaryButton}" Click="OnDownloadAqSdkClick" Height="28" Padding="4,0" />
+                            <Button Grid.Column="2" Content="导入 ZIP" Style="{StaticResource StudioButton}" Click="OnImportAqSdkZipClick" Height="28" Padding="4,0" />
+                            <Button Grid.Column="6" Content="打开目录" Style="{StaticResource StudioButton}" Click="OnOpenAqSdkFolderClick" Height="28" Padding="4,0" />
+                        </Grid>
                     </Grid>
                 </Border>
 
                 <!-- 4. texconv.exe -->
-                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="5" Padding="10" Margin="0,0,0,8">
+                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="342" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,10,0">
-                            <TextBlock Text="4. DirectXTex texconv.exe（普通 Mod 与 IAS 共用 · BC7 贴图压缩）" FontWeight="SemiBold" />
-                            <TextBlock x:Name="TexconvStatusText" Text="检测中..." Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0" />
-                            <TextBlock x:Name="TexconvPathText" Text="部署目录：runtime\tools" Foreground="#7E95B0" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        <StackPanel>
+                            <TextBlock Text="4. DirectXTex texconv.exe（普通 Mod 与 IAS 共用 · BC7 贴图压缩）" FontWeight="SemiBold" FontSize="12.5" />
+                            <TextBlock x:Name="TexconvStatusText" Text="检测中..." Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0" />
+                            <TextBlock x:Name="TexconvPathText" Text="部署路径：runtime\tools\texconv.exe" Foreground="#7E95B0" FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="DownloadTexconvButton" Content="自动下载" Style="{StaticResource PrimaryButton}" Click="OnDownloadTexconvClick" Margin="0,0,6,0" />
-                            <Button Content="选择文件..." Style="{StaticResource StudioButton}" Click="OnSelectTexconvClick" Margin="0,0,6,0" />
-                            <Button Content="打开目录" Style="{StaticResource StudioButton}" Click="OnOpenTexconvFolderClick" />
-                        </StackPanel>
+                        <Grid Grid.Column="2" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="82" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="74" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" x:Name="DownloadTexconvButton" Content="自动下载" Style="{StaticResource PrimaryButton}" Click="OnDownloadTexconvClick" Height="28" Padding="4,0" />
+                            <Button Grid.Column="4" Content="选择文件" Style="{StaticResource StudioButton}" Click="OnSelectTexconvClick" Height="28" Padding="4,0" />
+                            <Button Grid.Column="6" Content="打开目录" Style="{StaticResource StudioButton}" Click="OnOpenTexconvFolderClick" Height="28" Padding="4,0" />
+                        </Grid>
                     </Grid>
                 </Border>
 
-                <!-- 贴图编码设备 -->
-                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="5" Padding="10" Margin="0,0,0,8">
+                <!-- 5. Blender 5.3 -->
+                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="342" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
-                            <TextBlock Text="贴图编码设备" FontWeight="SemiBold" />
-                            <TextBlock Text="用于普通 Mod 和 IAS 的下一次贴图转换或重构建（自动模式下优先可用 GPU）"
-                                       Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+                        <StackPanel>
+                            <TextBlock Text="5. Blender 5.3（可选 · 仅导入 .blend）" FontWeight="SemiBold" FontSize="12.5" />
+                            <TextBlock x:Name="BlenderStatusText" Text="检测中..." Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0" />
+                            <TextBlock x:Name="BlenderPathText" Text="当前路径：自动检测常见目录" Foreground="#7E95B0" FontSize="10.5" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
                         </StackPanel>
-                        <ComboBox Grid.Column="1" x:Name="TextureDeviceCombo"
-                                  Width="250" Height="28" VerticalAlignment="Center"
-                                  DisplayMemberPath="Label" SelectedValuePath="Id"
-                                  SelectionChanged="OnTextureDeviceChanged" />
+                        <Grid Grid.Column="2" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="82" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="74" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="2" x:Name="ClearBlenderButton" Content="清除选择" Style="{StaticResource StudioButton}" Click="OnClearBlenderClick" IsEnabled="False" ToolTip="仅清除已保存的手动路径，不删除电脑上的 Blender 文件" Height="28" Padding="4,0" />
+                            <Button Grid.Column="4" x:Name="SelectBlenderDirButton" Content="选择目录" Style="{StaticResource StudioButton}" Click="OnSelectBlenderDirClick" ToolTip="支持选择 Blender 5.3 安装目录或其上层目录，自动定位 blender.exe 并校验版本" Height="28" Padding="4,0" />
+                            <Button Grid.Column="6" x:Name="OpenBlenderFolderButton" Content="打开目录" Style="{StaticResource StudioButton}" Click="OnOpenBlenderFolderClick" Height="28" Padding="4,0" />
+                        </Grid>
                     </Grid>
                 </Border>
 
-                <CheckBox x:Name="AllowSystemFallbackCheck"
-                          Content="允许在便携 Python 缺失时回退到宿主系统 Python（默认关闭以保持完全隔离）"
-                          Checked="OnAllowSystemFallbackChanged"
-                          Unchecked="OnAllowSystemFallbackChanged"
-                          Margin="2,4,0,0" />
+                <!-- 贴图编码设备与回退选项 -->
+                <Border Background="{StaticResource BgSurfaceBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,4">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="342" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="贴图编码设备" FontWeight="SemiBold" FontSize="12.5" />
+                                <TextBlock Text="用于普通 Mod 和 IAS 的下一次贴图转换或重构建（自动模式优先 GPU）"
+                                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="2" x:Name="TextureDeviceCombo"
+                                      Width="342" Height="28" VerticalAlignment="Center"
+                                      DisplayMemberPath="Label" SelectedValuePath="Id"
+                                      SelectionChanged="OnTextureDeviceChanged" />
+                        </Grid>
+                        <Border Height="1" Background="#2C3544" Margin="0,9,0,8" />
+                        <CheckBox x:Name="AllowSystemFallbackCheck"
+                                  Content="允许在便携 Python 缺失时回退到宿主系统 Python（默认关闭以保持完全隔离）"
+                                  Checked="OnAllowSystemFallbackChanged"
+                                  Unchecked="OnAllowSystemFallbackChanged" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 
-        <Grid Grid.Row="2" Margin="0,8,0,10">
+        <Grid Grid.Row="3" Margin="0,8,0,8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
@@ -148,12 +246,12 @@
             <Button Grid.Column="1" x:Name="CancelButton" Content="取消下载" Style="{StaticResource StudioButton}" Click="OnCancelClick" Visibility="Collapsed" Padding="10,3" />
         </Grid>
 
-        <Grid Grid.Row="3">
+        <Grid Grid.Row="4">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                <Button Content="打开 runtime 根目录" Style="{StaticResource StudioButton}" Click="OnOpenRuntimeFolderClick" Margin="0,0,8,0" />
-                <Button Content="重新检测" Style="{StaticResource StudioButton}" Click="OnRefreshClick" />
+                <Button Content="打开 runtime 目录" Style="{StaticResource StudioButton}" Click="OnOpenRuntimeFolderClick" Margin="0,0,8,0" Height="28" />
+                <Button Content="重新检测" Style="{StaticResource StudioButton}" Click="OnRefreshClick" Height="28" />
             </StackPanel>
-            <Button Content="关闭" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Width="90" Click="OnCloseClick" />
+            <Button Content="关闭" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Width="90" Height="28" Click="OnCloseClick" />
         </Grid>
     </Grid>
 </Window>

@@ -2,7 +2,7 @@
 
 独立、便携、免污染宿主机环境的《绝地潜兵 2》(Helldivers 2) 角色模型转换与原版 IAS 物理/模型 3D 浏览工作台。
 
-本项目基于 [egoist74110/HD2ModManager](https://github.com/egoist74110/HD2ModManager) (`v1.2.1`) 的底层纯 C# 转换核心独立解耦构建，遵循 **GNU General Public License v3.0 (GPLv3)** 开源协议。
+本项目基于 [egoist74110/HD2ModManager](https://github.com/egoist74110/HD2ModManager) (`v1.2.2`) 的底层纯 C# 转换核心独立解耦构建，遵循 **GNU General Public License v3.0 (GPLv3)** 开源协议。
 
 版本更新记录见 [CHANGELOG.md](CHANGELOG.md) 或 GitHub **Releases** 页面。
 
@@ -13,13 +13,13 @@
 - **普通 Mod 转 IAS 2.0**：支持直接拖入或点击按钮将已有普通 HD2 护甲/头盔补丁 Mod（`.zip` / `.rar` / `.7z`）转换为 IAS 2.0 单包（输出后缀 `_P2IAS`，无需 `texconv` 或 L4D2 目录）。
 - **IAS 3D 物理与模型预览**：支持贴图/骨链/碰撞体/权重可视化、4 种动作回放与 `循环` 播放、自动优化、应用候选/撤销与恢复原始物理；内置**圈选物理**（旋转 / 点选 / 框选 / 类型与软硬档位），生成预览后自动在左侧「原来」与右侧「调整后」同步播放对比。
 - **模型编辑（含 F4 差分管理）**：支持身材/胸部微调、局部塑形、局部调色、头发亮度分组、材质槽/独立小件隐藏、装备挂点编辑，以及直接读取/重命名/剔除已导出 IAS 包内的 F4 开关差分。
-- **批量队列与会话重建**：支持多选/拖入/扫描文件夹批量导出、失败项一键重试；底部常驻已导出列表支持勾选重建与回填再编辑，导出 `.zip` 根目录附带 `.hd2modelstudio.json` 记录参数（不含本机源模型路径与选区配方）。
+- **批量队列与会话重建**：支持多选/拖入/扫描文件夹批量导出、多角色合集包（GMod / VPK / PMX / VRChat）自动按角色入口拆分入队、失败项一键重试；底部常驻已导出列表支持勾选重建与回填再编辑，导出 `.zip` 根目录附带 `.hd2modelstudio.json` 记录参数（不含本机源模型路径与选区配方）。
 
 ## 支持的输入格式
 
-- **待转换源模型**：`.vpk`（支持附属材质 VPK）、`.gma`、GMod 散装插件目录、`.pmx`、散装 PMX 目录、`.vrm`、`.fbx`、`.unitypackage`、`.glb`（静态 GLB 2.0 自动切片绑骨），以及封装上述模型的 `.zip` / `.rar` / `.7z` 压缩包（通过 `SharpCompress` 读取）。
+- **待转换源模型**：`.vpk`（支持附属材质 VPK）、`.gma`、GMod 散装插件目录、`.pmx`、散装 PMX 目录、`.vrm`、`.fbx`、`.unitypackage`、`.glb`（静态 GLB 2.0 自动切片绑骨）、`.blend`（需在「依赖管理」第 5 项指定或自动检测本机 Blender 5.3），以及封装上述模型的 `.zip` / `.rar` / `.7z` 压缩包（通过 Magic Bytes 文件头识别并用 `SharpCompress` 读取）。
 - **普通 HD2 Mod 转 IAS**：包含护甲/头盔 `.patch_*` 的 `.zip` / `.rar` / `.7z` 压缩包或目录。
-- **IAS 3D 预览输入**：IAS 2.0 单包（`*_IAS.zip` / `*_Patch.zip` / `*_P2IAS.zip`）或目录、双包目录（`main/` + `companion/HD2IndependentRig/`）。
+- **IAS 3D 预览输入**：IAS 2.0 单包（`.zip` / `.rar` / `.7z`，如 `*_IAS.zip` / `*_Patch.zip` / `*_P2IAS.zip`）或目录、双包目录（`main/` + `companion/HD2IndependentRig/`）。
 
 ## 目录结构与便携隔离
 

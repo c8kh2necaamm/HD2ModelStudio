@@ -18,6 +18,7 @@ public sealed class StudioSettings
 	public string? CustomGeneratorDirectory { get; set; }
 	public string? CustomAqSdkDirectory { get; set; }
 	public string? CustomTexconvPath { get; set; }
+	public string? CustomBlenderPath { get; set; }
 	public bool AllowSystemPythonFallback { get; set; }
 	public bool PreferChineseLocalization { get; set; } = true;
 	public bool ExportAsZipByDefault { get; set; } = true;

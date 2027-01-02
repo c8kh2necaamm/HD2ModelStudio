@@ -27,14 +27,18 @@ public sealed class BatchJobItem : INotifyPropertyChanged
 	private string modName;
 	private string? outputArtifactPath;
 
-	public BatchJobItem(string sourcePath)
+	public BatchJobItem(string sourcePath, string? modelStem = null)
 	{
 		SourcePath = Path.GetFullPath(sourcePath);
+		ModelStem = string.IsNullOrWhiteSpace(modelStem) ? null : modelStem;
 		SourceFormat = Directory.Exists(SourcePath) ? "GMod 散装" : SourceAssetArchive.DescribeSourceFormat(SourcePath);
-		modName = OrdinaryModExportService.GetOriginalSourceName(SourcePath);
+		modName = ModelStem is not null
+			? Path.GetFileNameWithoutExtension(ModelStem)
+			: OrdinaryModExportService.GetOriginalSourceName(SourcePath);
 	}
 
 	public string SourcePath { get; }
+	public string? ModelStem { get; }
 	public string SourceFormat { get; }
 
 	public string ModName
@@ -213,7 +217,7 @@ public sealed class BatchExportService
 						job.SourcePath,
 						request.OutputDirectory,
 						job.ModName,
-						ModelStem: null,
+						ModelStem: job.ModelStem,
 						request.TargetArmor,
 						request.TargetHelmet,
 						request.ExtraMaterialVpks,
@@ -304,7 +308,7 @@ public sealed class BatchExportService
 						request.OutputDirectory,
 						workspace.GameDataDirectory,
 						job.ModName,
-						ModelStem: null,
+						ModelStem: job.ModelStem,
 						request.IasRigGender,
 						request.IasWithPhysics,
 						request.IasAutoPhysics,

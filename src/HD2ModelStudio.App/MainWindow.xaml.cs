@@ -87,6 +87,7 @@ public partial class MainWindow : Window
 		vm.PackageAsZip = settings.ExportAsZipByDefault;
 		vm.HeadScale = settings.HeadScale;
 		vm.IrisScale = settings.IrisScale;
+		HD2SourceModel.BlenderLocator.ConfiguredPath = settings.CustomBlenderPath;
 		var ver = typeof(MainWindow).Assembly.GetName().Version;
 		if (ver is not null)
 			HeaderVersionText.Text = $"v{ver.Major}.{ver.Minor}.{ver.Build}";
@@ -1186,10 +1187,37 @@ public partial class MainWindow : Window
 			if (!ModelImportSession.IsSupportedInput(path))
 				continue;
 			var full = Path.GetFullPath(path);
-			if (vm.BatchJobs.Any(j => string.Equals(j.SourcePath, full, StringComparison.OrdinalIgnoreCase)))
-				continue;
-			vm.BatchJobs.Add(new BatchJobItem(full));
-			added++;
+			IReadOnlyList<string> stems;
+			try
+			{
+				stems = ModelImportSession.EnumerateAvailableModels(full);
+			}
+			catch
+			{
+				stems = [];
+			}
+
+			if (stems.Count > 1)
+			{
+				foreach (var stem in stems)
+				{
+					if (vm.BatchJobs.Any(j =>
+						string.Equals(j.SourcePath, full, StringComparison.OrdinalIgnoreCase)
+						&& string.Equals(j.ModelStem, stem, StringComparison.OrdinalIgnoreCase)))
+					{
+						continue;
+					}
+					vm.BatchJobs.Add(new BatchJobItem(full, stem));
+					added++;
+				}
+			}
+			else
+			{
+				if (vm.BatchJobs.Any(j => string.Equals(j.SourcePath, full, StringComparison.OrdinalIgnoreCase) && j.ModelStem is null))
+					continue;
+				vm.BatchJobs.Add(new BatchJobItem(full));
+				added++;
+			}
 		}
 		return added;
 	}
@@ -1329,9 +1357,10 @@ public partial class MainWindow : Window
 	{
 		if (vm.IsBusy || vm.SelectedBatchJob is null)
 			return;
-		if (string.Equals(vm.CurrentSourcePath, vm.SelectedBatchJob.SourcePath, StringComparison.OrdinalIgnoreCase))
-			return;
-		await SelectSourceModelAsync(vm.SelectedBatchJob.SourcePath);
+		if (!string.Equals(vm.CurrentSourcePath, vm.SelectedBatchJob.SourcePath, StringComparison.OrdinalIgnoreCase))
+			await SelectSourceModelAsync(vm.SelectedBatchJob.SourcePath);
+		if (!string.IsNullOrWhiteSpace(vm.SelectedBatchJob.ModelStem))
+			vm.SelectedModelStem = vm.SelectedBatchJob.ModelStem;
 	}
 
 	private async void OnBrowseGameDataClick(object sender, RoutedEventArgs e)
@@ -2121,7 +2150,7 @@ public partial class MainWindow : Window
 		return false;
 	}
 
-	private const string SourceModelFileFilter = "源模型|*.vpk;*.gma;*.glb;*.fbx;*.vrm;*.unitypackage;*.pmx;*.zip;*.rar;*.7z|所有文件|*.*";
+	private const string SourceModelFileFilter = "源模型|*.vpk;*.gma;*.blend;*.glb;*.fbx;*.vrm;*.unitypackage;*.pmx;*.zip;*.rar;*.7z|所有文件|*.*";
 	private const string DefaultPreviewHint = "IAS 物理预览 · 请点击左上角「打开 IAS 包...」或导出后点击下方记录";
 
 	private void ShowPreviewUnsupported(string message)
@@ -2394,28 +2423,41 @@ public partial class MainWindow : Window
 
 		if (paths.Length == 1)
 		{
-			if (IasPreviewService.LooksLikeIasPackage(paths[0]))
-				await LoadIasPhysicsPackageAsync(paths[0]);
-			else if (IasModExportService.LooksLikeOrdinaryPatchMod(paths[0]))
+			var target = paths[0];
+			var classification = await Task.Run(() => InputClassifier.ClassifyInput(target));
+			switch (classification.Kind)
 			{
-				var answer = MessageBox.Show(
-					$"检测到普通 HD2 补丁 Mod：{Path.GetFileName(paths[0])}\n\n是否立即转换为 IAS 2.0 Mod？",
-					"普通 Mod 转 IAS",
-					MessageBoxButton.YesNo,
-					MessageBoxImage.Question);
-				if (answer == MessageBoxResult.Yes)
-					await ConvertPatchModToIasAsync(paths[0]);
+				case StudioInputKind.IasPackage:
+					await LoadIasPhysicsPackageAsync(target);
+					break;
+				case StudioInputKind.IasMissingMain:
+				case StudioInputKind.IasMissingCompanion:
+					MessageBox.Show(classification.Hint ?? "IAS 压缩包不完整。", "IAS 包提示", MessageBoxButton.OK, MessageBoxImage.Information);
+					break;
+				case StudioInputKind.PatchMod:
+				{
+					var answer = MessageBox.Show(
+						$"检测到普通 HD2 补丁 Mod：{Path.GetFileName(target)}\n\n是否立即转换为 IAS 2.0 Mod？",
+						"普通 Mod 转 IAS",
+						MessageBoxButton.YesNo,
+						MessageBoxImage.Question);
+					if (answer == MessageBoxResult.Yes)
+						await ConvertPatchModToIasAsync(target);
+					break;
+				}
+				case StudioInputKind.BatchFolder:
+				{
+					var added = AddPathsToBatchQueue(paths);
+					LeftPanelTabs.SelectedIndex = 1;
+					vm.AppendLog($"已扫描拖入目录并新增 {added} 项到批量队列。");
+					if (!vm.HasCurrentSource && vm.BatchJobs.Count > 0)
+						await SelectSourceModelAsync(vm.BatchJobs[0].SourcePath);
+					break;
+				}
+				default:
+					await SelectSourceModelAsync(target);
+					break;
 			}
-			else if (Directory.Exists(paths[0]) && !ModelImportSession.IsSupportedInput(paths[0]))
-			{
-				var added = AddPathsToBatchQueue(paths);
-				LeftPanelTabs.SelectedIndex = 1;
-				vm.AppendLog($"已扫描拖入目录并新增 {added} 项到批量队列。");
-				if (!vm.HasCurrentSource && vm.BatchJobs.Count > 0)
-					await SelectSourceModelAsync(vm.BatchJobs[0].SourcePath);
-			}
-			else
-				await SelectSourceModelAsync(paths[0]);
 		}
 		else
 		{
